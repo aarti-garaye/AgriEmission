@@ -104,33 +104,27 @@ kable(split_summary, caption = "Temporal Training and Testing Split")
 
 We are establishing a chronological split rather than randomly assigning observations to training and testing. This is important because our goal is to evaluate how well relationships learned from historical data generalize to subsequent years.
 
-Next, we examine the distribution of observations across countries. Since the dataset contains countries with varying amounts of historical data, we first assess their temporal coverage. We find that 194 countries have complete observations for all 31 years (1990–2020). Therefore, rather than selecting countries based on the number of observations, we focus on 15 countries chosen to provide variation in geographic regions, population sizes, and agricultural systems. This allows us to compare emissions patterns across countries with different characteristics while maintaining consistent temporal coverage.
+### Data Preparation for Question 2
 
-```{r select-15-countries, message=FALSE, warning=FALSE, echo=FALSE}
-# Select 15 countries for the analysis
+Of the 194 countries with complete annual records from 1990–2020, we selected seven countries for closer comparison: the United States, China, India, Brazil, Indonesia, Australia, and Germany. These countries were chosen to provide variation in population size, urbanization, agricultural production, and land-use characteristics. Each selected country has 31 annual observations, consisting of 26 training observations (1990–2015) and five testing observations (2016–2020). This subset allows us to examine differences in national emission trends while maintaining consistent temporal coverage. Note, there are many countries in this dataset that has over 30 observations. 
+
+```{r dataselection, echo=FALSE}
+# Select seven countries for comparison
 selected_countries <- c(
   "United States of America",
   "China",
   "India",
   "Brazil",
-  "Australia",
-  "Canada",
-  "Germany",
-  "France",
-  "Japan",
   "Indonesia",
-  "Mexico",
-  "Argentina",
-  "South Africa",
-  "Russian Federation",
-  "United Kingdom of Great Britain and Northern Ireland"
+  "Australia",
+  "Germany"
 )
 
-# Filter the dataset to include selected countries
+# Keep observations for the selected countries
 selected_data <- agri %>%
   filter(Area %in% selected_countries)
 
-# Count observations in each country
+# Check the number of observations for each country
 selected_counts <- selected_data %>%
   group_by(Area) %>%
   summarise(
@@ -138,43 +132,543 @@ selected_counts <- selected_data %>%
     Test_Observations = sum(Year >= 2016),
     Total_Observations = n(),
     .groups = "drop"
-  ) %>%
-  arrange(desc(Total_Observations))
+  )
 
-# Display country observations
-kable(
-  selected_counts,
-  caption = "Observations for Selected Countries (1990–2020)"
-)
+# Check that all seven countries have complete records
+kable(selected_counts, caption = "Countries and their observations in the datasets")
 ```
 
-Looking at this information in terms of a graph. This gives us a general understanding of how emissions have changed over time before we investigate individual countries.
+Now we must look at the global trend of the total emission and how the total emission behaves in these countries as time goes one. We include these coutnries because each country has something unique feature we would like to investigate. United States	has large population, and extensive agricultural production. China	has very large population and substantial cultivated land. India	also has large population and major agricultural sector. Brazil	has a big agricultural sector and important forest/land-use dynamics. Indonesia	has interesting forest/land-use dynamics. Australia	has large land area and different agricultural conditions. Germany is a highly developed, urbanized European country. This gives us a useful contrast in population, urbanization, agriculture, and land use. These are purposively selected examples, not a statistically representative sample of all countries.
 
-```{r total-emission-global}
-# Calculate average total emissions across countries for each year
+```{r total-emission-global, fig.width=12, fig.height=6, out.width="100%", fig.align="center", echo=FALSE}
+# we prepare the subset of the data
+# Calculate total emissions across all listed areas
 global_trend <- agri %>%
   group_by(Year) %>%
   summarise(
-    Average_Emissions = mean(total_emission, na.rm = TRUE),
+    Total_Emissions = sum(total_emission, na.rm = TRUE),
     .groups = "drop"
   )
 
-# Plot overall emissions trend
-ggplot(global_trend,
-       aes(x = Year, y = Average_Emissions)) +
-  geom_line(color = "steelblue", linewidth = 1) +
+# Calculate emissions for the seven selected countries
+country_trend <- agri %>%
+  filter(Area %in% c(
+    "United States of America",
+    "China",
+    "India",
+    "Brazil",
+    "Indonesia",
+    "Australia",
+    "Germany"
+  ))
+
+# Global emissions plot
+p1 <- ggplot(global_trend,
+             aes(x = Year, y = Total_Emissions)) +
+  geom_line(color = "black", linewidth = 1) +
   labs(
-    title = "Average Total Emissions Across Countries (1990–2020)",
+    title = "Emissions Across All Areas",
     x = "Year",
-    y = "Average Total Emissions"
+    y = "Total Emissions (kt CO2 equivalent)"
   ) +
-  theme_minimal()
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 11, face = "bold"),
+    axis.title = element_text(size = 9),
+    axis.text = element_text(size = 8)
+  )
+
+# Country emissions plot
+p2 <- ggplot(country_trend,
+             aes(x = Year,
+                 y = total_emission,
+                 color = Area)) +
+  geom_line(linewidth = 0.9) +
+  scale_color_manual(values = c(
+    "Australia" = "orange",
+    "Brazil" = "gold",
+    "China" = "red",
+    "Germany" = "darkgreen",
+    "India" = "purple",
+    "Indonesia" = "brown",
+    "United States of America" = "blue"
+  )) +
+  labs(
+    title = "Emissions Across Seven Countries",
+    x = "Year",
+    y = "Total Emissions (kt CO2 equivalent)",
+    color = "Country"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 11, face = "bold"),
+    axis.title = element_text(size = 9),
+    axis.text = element_text(size = 8),
+    legend.position = "bottom",
+    legend.text = element_text(size = 8),
+    legend.title = element_text(size = 9)
+  ) +
+  guides(color = guide_legend(nrow = 2, byrow = TRUE))
+
+# Display plots side by side
+library(patchwork)
+
+p1 + p2 +
+  plot_layout(widths = c(1, 1))
 ```
 
+Figures compare the trend in total agri-food emissions across all areas in the dataset with the trends observed in seven selected countries from 1990 to 2020. The total emissions across all listed areas generally increased over the study period, despite some fluctuations between years. However, the country-level trends show substantial differences. China experienced a particularly large increase in emissions, while India also showed an overall upward trend. Brazil had relatively high emissions during the earlier years, followed by a noticeable decline around 2011. Indonesia exhibited considerable year-to-year fluctuations, whereas Germany and Australia maintained comparatively lower and more stable emission levels. These differences suggest that agri-food emission patterns vary considerably across countries, motivating further investigation into how population characteristics and land-use dynamics are associated with national emissions.
 
+For the second research question, we focus on the relationship between national demographic characteristics, land-use dynamics, and total agri-food emissions. We use total agri-food emissions (total_emission) as the response variable. Potential explanatory variables include population size, urbanization, forest-related measures, and fire-related measures. To examine demographic characteristics, we calculate total population as the sum of urban and rural populations. We also calculate the urbanization rate as the proportion of the population living in urban areas. These derived variables allow us to distinguish between the overall size of a country's population and its degree of urbanization.
 
+```{r PreparedataQuestion2, echo=FALSE}
+# Prepare data for Question 2
+q2_data <- selected_data %>%
+  mutate(
+    Total_Population = Urban.population + Rural.population,
+    Urbanization_Rate = Urban.population / Total_Population
+  ) %>%
+  select(
+    Area,
+    Year,
+    total_emission,
+    Urban.population,
+    Rural.population,
+    Total_Population,
+    Urbanization_Rate,
+    Total.Population...Male,
+    Total.Population...Female,
+    Forestland,
+    Net.Forest.conversion,
+    Savanna.fires,
+    Forest.fires,
+    Fires.in.organic.soils,
+    Fires.in.humid.tropical.forests,
+    Rice.Cultivation
+  )
 
+# Compare population totals calculated in two ways
+q2_data <- q2_data %>%
+  mutate(
+    Population_Gender_Total =
+      Total.Population...Male + Total.Population...Female,
+    Population_Difference =
+      Total_Population - Population_Gender_Total
+  )
 
+# Training data: 1990–2015
+train_q2 <- q2_data %>%
+  filter(Year <= 2015)
+
+# Testing data: 2016–2020
+test_q2 <- q2_data %>%
+  filter(Year >= 2016)
+```
+
+### EDA for Question 2
+
+We first examine the relationships between total agri-food emissions and demographic characteristics. Population size may be associated with emissions because countries with larger populations generally have greater food production and consumption demands. Urbanization may also be associated with emissions through differences in food consumption, distribution, and production patterns.
+
+To summarize these relationships, we examine descriptive statistics and pairwise correlations between total emissions, total population, and urbanization rate. These summaries provide an initial understanding of the demographic variables before fitting regression models.
+
+```{r edaq2, echo=FALSE}
+# Descriptive statistics
+q2_data %>%
+  select(total_emission, Total_Population, Urbanization_Rate) %>%
+  summary() %>%
+  kable(caption = "Descriptive Statistics")
+
+cor_data <- q2_data %>%
+  select(total_emission,
+         Total_Population,
+         Urbanization_Rate)
+
+cor_matrix <- cor(cor_data, use = "complete.obs")
+
+knitr::kable(
+  round(cor_matrix, 3),
+  caption = "Correlation Matrix of Demographic Variables"
+)
+```
+
+The descriptive statistics show substantial variation in population size and total agri-food emissions across the selected countries. The correlation analysis indicates a moderate positive association between total population and total emissions (r = 0.580), while urbanization has a weaker negative association with total emissions (r = -0.239). Population and urbanization are also strongly negatively correlated (r = -0.739), suggesting that these explanatory variables may capture overlapping differences across countries. Since these correlations combine observations across countries and years, they are exploratory and do not account for country-specific characteristics or temporal trends. We therefore account for these differences in the regression analysis.
+
+### Candidate Models for Question 2
+
+For the second research question, we examine the associations between national demographic characteristics and total agri-food emissions, while also exploring the contribution of land-use-related emission sources to national emission profiles. We use urban and rural population as the primary demographic predictors. Country indicators and a linear year trend are subsequently introduced to account for differences between countries and changes over time.
+
+We begin with a multiple linear regression model containing urban and rural population. We progressively extend the model by adding country indicators and year. We compare these nested models using partial F-tests through analysis of variance (ANOVA). We then investigate potential interaction and quadratic terms to assess whether the demographic relationships vary across population characteristics or exhibit nonlinear patterns.
+
+```{r modelq2, echo=FALSE}
+train_model <- train_q2 %>%
+  mutate(
+    Urban_Pop_Millions = Urban.population / 1000000,
+    Rural_Pop_Millions = Rural.population / 1000000,
+    Year_Centered = Year - 1990
+  )
+
+# Model 1: Demographic predictors
+model1 <- lm(
+  total_emission ~ Urban_Pop_Millions +
+    Rural_Pop_Millions,
+  data = train_model
+)
+
+# Model 2: Add country effects
+model2 <- lm(
+  total_emission ~ Urban_Pop_Millions +
+    Rural_Pop_Millions +
+    factor(Area),
+  data = train_model
+)
+
+# Model 3: Add year trend
+model3 <- lm(
+  total_emission ~ Urban_Pop_Millions +
+    Rural_Pop_Millions +
+    factor(Area) +
+    Year_Centered,
+  data = train_model
+)
+
+#anova(model1, model2, model3)
+
+#summary(model1)
+#summary(model2)
+#summary(model3)
+
+# Store the nested model comparison
+anova_results <- anova(model1, model2, model3)
+
+# Create a compact table
+anova_table <- data.frame(
+  Comparison = c("M1 vs. M2", "M2 vs. M3"),
+  Added_Variables = c("Country", "Year"),
+  DF = anova_results$Df[2:3],
+  Sum_of_Squares = anova_results$`Sum of Sq`[2:3],
+  F_Statistic = anova_results$F[2:3],
+  P_Value = anova_results$`Pr(>F)`[2:3]
+)
+
+# Display table
+knitr::kable(
+  anova_table,
+  digits = 3,
+  col.names = c(
+    "Model Comparison",
+    "Variables Added",
+    "DF",
+    "Sum of Squares",
+    "F-statistic",
+    "P-value"
+  ),
+  caption = "Nested Model Comparisons for Question 2"
+)
+
+# Collect model fit statistics
+model_fit <- data.frame(
+  Model = c("Model 1", "Model 2", "Model 3"),
+  Predictors = c(
+    "Population",
+    "Population + Country",
+    "Population + Country + Year"
+  ),
+  R_Squared = c(
+    summary(model1)$r.squared,
+    summary(model2)$r.squared,
+    summary(model3)$r.squared
+  ),
+  Adjusted_R_Squared = c(
+    summary(model1)$adj.r.squared,
+    summary(model2)$adj.r.squared,
+    summary(model3)$adj.r.squared
+  ),
+  Residual_SE = c(
+    summary(model1)$sigma,
+    summary(model2)$sigma,
+    summary(model3)$sigma
+  )
+)
+
+knitr::kable(
+  model_fit,
+  digits = 3,
+  col.names = c(
+    "Model",
+    "Predictors",
+    "R-squared",
+    "Adjusted R-squared",
+    "Residual SE"
+  ),
+  caption = "Model Fit Comparison"
+)
+```
+
+The initial model comparisons indicate that accounting for country differences and temporal trends significantly improves the regression model. Adding country indicators to the demographic model significantly reduces the residual sum of squares (F = 90.82, p < 0.001). Adding a linear year trend provides a further significant improvement (F = 11.91, p = 0.0007).
+
+The adjusted (R^2) increases from 0.647 in Model 1 to 0.908 in Model 2 and 0.913 in Model 3. The residual standard error also decreases from approximately 352,700 to 174,800 kt CO2 equivalent. These results suggest that country-specific differences and temporal trends provide important explanatory information beyond population size alone. Model 3 is therefore retained as the current main-effects candidate for further investigation.
+
+#### Testing Interactions Between Urban and Rural Population
+
+Does the association between urban population and emissions depend on the size of the rural population? We next investigate whether the relationship between urban and rural population exhibits an interaction and whether the association between urban population and emissions is nonlinear. We center the population variables before fitting these extensions to improve the interpretability of the model coefficients.
+
+The first extension includes an interaction between urban and rural population. The second adds a quadratic urban population term. We compare each extension against the main-effects model using partial F-tests.
+
+```{r interactionq2, echo=FALSE}
+# Center population variables
+train_model <- train_model %>%
+  mutate(
+    Urban_Centered = Urban_Pop_Millions -
+      mean(Urban_Pop_Millions),
+
+    Rural_Centered = Rural_Pop_Millions -
+      mean(Rural_Pop_Millions)
+  )
+
+# Main-effects model using centered variables
+model3c <- lm(
+  total_emission ~ Urban_Centered +
+    Rural_Centered + factor(Area) +
+    Year_Centered,
+  data = train_model
+)
+
+# Model 4: Add interaction
+model4 <- lm(
+  total_emission ~ Urban_Centered *
+    Rural_Centered +
+    factor(Area) + Year_Centered,
+  data = train_model
+)
+
+# Model 5: Add quadratic urban population term
+model5 <- lm(
+  total_emission ~ Urban_Centered +
+    I(Urban_Centered^2) +
+    Rural_Centered +
+    factor(Area) + Year_Centered,
+  data = train_model
+)
+
+# Compare each extension with the main-effects model
+interaction_result <- anova(model3c, model4)
+quadratic_result <- anova(model3c, model5)
+
+# Organize results into a table
+extension_table <- data.frame(
+  Extension = c(
+    "Urban x Rural interaction",
+    "Quadratic urban population"
+  ),
+  DF = c(
+    interaction_result$Df[2],
+    quadratic_result$Df[2]
+  ),
+  F_Statistic = c(
+    interaction_result$F[2],
+    quadratic_result$F[2]
+  ),
+  P_Value = c(
+    interaction_result$`Pr(>F)`[2],
+    quadratic_result$`Pr(>F)`[2]
+  )
+)
+
+knitr::kable(
+  extension_table,
+  digits = 4,
+  col.names = c(
+    "Model Extension",
+    "DF",
+    "F-statistic",
+    "P-value"
+  ),
+  caption = "Tests for Interaction and Nonlinear Effects"
+)
+```
+
+Neither extension significantly improves the main-effects model. The urban-rural interaction is not statistically significant (F = 1.81, p = 0.181), and the quadratic urban population term is also not statistically significant (F = 1.92, p = 0.168). Therefore, we retain the main-effects specification, Model 3, as our preliminary model for regression diagnostics.
+
+### Regression Diagnostics
+
+```{r, fig.width=8, fig.height=7}
+par(mfrow = c(2, 2))
+plot(model3c)
+par(mfrow = c(1, 1))
+```
+
+The diagnostic plots for the original-scale model indicated departures from normality and nonconstant residual variance. In particular, the Q-Q plot showed substantial deviations in the tails, while the Scale-Location plot suggested increasing residual variability. To address these issues, we fitted a second model using the natural logarithm of total emissions as the response.
+
+The log-transformed model showed improved residual behavior, particularly in the distribution and consistency of residual variance. Although some deviations from normality and a few unusual observations remained, the overall diagnostics were more satisfactory. Therefore, we retain the log-transformed model for the remaining analysis. All observations were kept in the dataset.
+
+```{r}
+model_log <- lm(
+  log(total_emission) ~ Urban_Centered +
+    Rural_Centered + factor(Area) +
+    Year_Centered,
+  data = train_model
+)
+
+par(mfrow = c(2, 2))
+plot(model_log)
+par(mfrow = c(1, 1))
+```
+
+We assessed multicollinearity among the predictors using variance inflation factors (VIF). The results indicated a strong correlation between urban and rural population (r = 0.794), with adjusted GVIF values of 4.46 for urban population and 9.50 for rural population. This suggests that the two population variables contain overlapping information, which may make their individual coefficient estimates less stable. (In Appendix)
+
+To address this, we investigate an alternative demographic specification using total population and urbanization rate instead of separate urban and rural population counts. This allows us to examine population size and the proportion of the population living in urban areas while reducing the overlap between the demographic predictors.
+
+```{r}
+# Create demographic variables
+train_model <- train_model %>%
+  mutate(
+    Total_Pop_Millions =
+      Urban_Pop_Millions + Rural_Pop_Millions,
+
+    Urbanization_Rate =
+      Urban_Pop_Millions / Total_Pop_Millions
+  )
+
+# Fit alternative log-transformed model
+model_log_alt <- lm(
+  log(total_emission) ~ Total_Pop_Millions +
+    Urbanization_Rate + factor(Area) +
+    Year_Centered,
+  data = train_model
+)
+
+# Check multicollinearity
+#vif(model_log_alt)
+
+# Compare AIC
+AIC(model_log, model_log_alt)
+```
+
+The alternative demographic specification using total population and urbanization rate did not improve the model. Its AIC was higher (-47.83) than that of the original log-transformed model (-63.90), and its demographic predictors also exhibited elevated adjusted VIFs. Therefore, we retained the original specification with separate urban and rural population variables. Although some multicollinearity remains, we acknowledge that it may reduce the stability of the individual population coefficient estimates.
+
+Thus, we retain the log transformed model. 
+
+```{r}
+# Extract coefficient estimates and confidence intervals
+coef_table <- as.data.frame(summary(model_log)$coefficients)
+ci_table <- as.data.frame(confint(model_log))
+
+final_coef_table <- data.frame(
+  Term = rownames(coef_table),
+  Estimate = coef_table$Estimate,
+  Std_Error = coef_table$`Std. Error`,
+  CI_Lower = ci_table$`2.5 %`,
+  CI_Upper = ci_table$`97.5 %`,
+  P_Value = coef_table$`Pr(>|t|)`
+)
+
+knitr::kable(
+  final_coef_table,
+  digits = 4,
+  col.names = c(
+    "Predictor",
+    "Estimate",
+    "Std. Error",
+    "95% CI Lower",
+    "95% CI Upper",
+    "P-value"
+  ),
+  caption = "Final Log-Transformed Regression Model"
+)
+```
+
+### Final Model
+The final log-transformed regression model was statistically significant overall (F = 319.4, p < 0.001), with an adjusted (R^2) of 0.9406. This indicates that the model explains approximately 94.1% of the variation in log total emissions in the training data.
+
+Both urban and rural population have positive and statistically significant associations with total emissions. Holding the other predictors constant, an increase of one million people in urban population is associated with an approximate 0.46% increase in total emissions. A one-million-person increase in rural population is associated with an approximate 0.25% increase.
+
+Country indicators also show differences in emissions relative to Australia, the reference country. Brazil and Indonesia have positive estimated coefficients, while China, Germany, and India have negative estimated coefficients. The coefficient for the United States is not statistically significant at the 5% level.
+
+The year coefficient is negative and statistically significant, suggesting that total emissions decreased by approximately 0.88% per year over the study period, after accounting for the other predictors.
+
+These results describe associations rather than causal effects. In addition, the previously identified multicollinearity between urban and rural population means their individual coefficient estimates should be interpreted with some caution.
+
+### Evaluation of Final Model
+
+```{r}
+# Prepare test data
+test_model <- test_q2 %>%
+  mutate(
+    Urban_Pop_Millions = Urban.population / 1000000,
+    Rural_Pop_Millions = Rural.population / 1000000,
+    Year_Centered = Year - 1990,
+
+    # Use the same centering values as the training data
+    Urban_Centered = Urban_Pop_Millions -
+      mean(train_model$Urban_Pop_Millions),
+    Rural_Centered = Rural_Pop_Millions -
+      mean(train_model$Rural_Pop_Millions)
+  )
+
+# Predict log emissions
+predicted_log <- predict(model_log, newdata = test_model)
+
+# Convert predictions back to original emission scale
+test_model$Predicted_Emission <- exp(predicted_log)
+
+# Actual emissions
+test_model$Actual_Emission <- test_model$total_emission
+
+# Calculate test-set performance metrics
+RMSE <- sqrt(mean(
+  (test_model$Actual_Emission -
+     test_model$Predicted_Emission)^2
+))
+
+MAE <- mean(abs(
+  test_model$Actual_Emission -
+    test_model$Predicted_Emission
+))
+
+R_squared <- 1 -
+  sum((test_model$Actual_Emission -
+         test_model$Predicted_Emission)^2) /
+  sum((test_model$Actual_Emission -
+         mean(test_model$Actual_Emission))^2)
+
+# Create performance table
+test_results <- data.frame(
+  Metric = c("RMSE", "MAE", "Test R-squared"),
+  Value = c(RMSE, MAE, R_squared)
+)
+
+knitr::kable(
+  test_results,
+  digits = 4,
+  caption = "Test-Set Prediction Performance (2016–2020)"
+)
+
+ggplot(test_model,
+       aes(x = Actual_Emission,
+           y = Predicted_Emission,
+           color = Area)) +
+  geom_point(size = 2.5) +
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed"
+  ) +
+  labs(
+    title = "Actual vs. Predicted Total Emissions",
+    subtitle = "Test Set: 2016–2020",
+    x = "Actual Emissions (kt CO2 equivalent)",
+    y = "Predicted Emissions (kt CO2 equivalent)",
+    color = "Country"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+To evaluate predictive performance, we applied the final model to the held-out observations from 2016–2020, consisting of 35 observations across seven countries. Predictions were transformed back to the original emissions scale to allow comparison with observed total emissions.
+
+Predictive performance was evaluated using root mean squared error (RMSE), mean absolute error (MAE), and test-set (R^2). The RMSE was 326,440.97 kt CO2 equivalent, the MAE was 250,630.60 kt CO2 equivalent, and the test-set (R^2) was 0.8557, indicating that the model explains approximately 85.6% of the variation in emissions in the held-out data.
+
+The observed-versus-predicted plot shows that predictive accuracy varies across countries. In particular, the model underpredicts emissions for China and the United States while generally overpredicting emissions for India. Despite these country-specific differences, the model captures much of the overall variation in emissions across the test observations.
 
 
 
@@ -236,7 +730,6 @@ split_summary <- data.frame(
 
 kable(split_summary, caption = "Temporal Training and Testing Split")
 ```
-
 
 
 
