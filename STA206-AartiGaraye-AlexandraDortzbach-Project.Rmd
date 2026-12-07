@@ -836,6 +836,59 @@ We applied the final model to the 35 held-out observations from 2016–2020 and 
 
 The observed-versus-predicted plot (\autoref{fig:prediction-plot-q2}) shows that predictive accuracy varies across countries. In particular, the model underpredicts emissions for China and the United States while generally overpredicting emissions for India. Despite these country-specific differences, the model captures much of the overall variation in emissions across the test observations.
 
+
+# Conclusions and Discussion
+
+## Question 1
+
+We asked which stages of the agri-food supply chain were most strongly associated with surface temperature change. We grouped 22 emission sources into four stages: pre-production, farm practices, land use, and post-production. In these seven countries, none of the four stages was clearly associated with temperature change once we accounted for country and year. Adding the stages did not improve the model, either together (F = 0.415, p = 0.797) or one at a time. Post-production and land use came closest, but each explained only about 0.5% of the remaining variation, and every stage's 95% confidence interval included zero. This result held when we added squared stage terms, replaced the year trend with year indicators, removed influential cases, or used stepwise selection.
+
+Our final model (Model 0) therefore used only country indicators and a linear year trend, with no emission terms. It estimated a common warming trend of about `r 10 * year_q1[1]`$^\circ$C per decade (95% CI `r 10 * year_q1[2]` to `r 10 * year_q1[3]`), with a separate baseline level for each country. The model explained about 42% of the variation in temperature change, so much of the year-to-year variation remained unexplained. Its 95% prediction intervals covered only 88.6% of the 2016--2020 observations, so the model understated the uncertainty of later years.
+
+## Question 2
+
+We asked how a country's demographic composition related to its total agri-food emissions. Our final model regressed the log of total emissions on urban and rural population, country indicators, and a linear year trend. Larger urban and rural populations were both associated with higher emissions. One million more urban residents was associated with about 0.46% higher emissions (95% CI 0.39% to 0.53%), and one million more rural residents with about 0.25% higher emissions (95% CI 0.17% to 0.34%). After accounting for population, emissions fell by about 0.88% per year. Total population and urbanization rate did not describe emissions better than urban and rural population. The model explained about 94% of the variation in log emissions in the training data and about 86% of the variation in 2016--2020 emissions, but it underpredicted China and the United States and overpredicted India. Because urban and rural population were strongly correlated (r = 0.794), their separate effects are hard to tell apart.
+
+## Limitations and Next Steps
+
+These results apply to seven purposely selected countries from 1990 to 2020 and may not hold for other countries or later years. Because the data were observational, they show associations rather than causal effects. For Question 1, carbon dioxide and other long-lived greenhouse gases mix throughout the atmosphere, so a country's temperature change likely depends more on worldwide emissions than on its own agri-food emissions, and the common year trend partly captures those worldwide emissions. The stage totals were also highly correlated with each other, and we did not test interactions between stages. For Question 2, population may stand in for other drivers of emissions, such as economic activity or agricultural production.
+
+Several next steps could address these limits. Using all 194 countries with complete records would add precision and more variation between countries. Question 1 could model lagged or cumulative emissions, since warming reflects emissions that build up over time. Question 2 could add data on income, diet, or agricultural output to explain the remaining differences between countries.
+
+Taken together, our results suggest that a country's agri-food emissions rose with its population, but its warming did not follow its own agri-food emissions. Instead, country differences and a common warming trend described temperature change better than any supply-chain stage. This agrees with the scientific consensus that warming depends on cumulative carbon dioxide emissions worldwide (IPCC 2021), so the climate impact of agri-food systems is likely better measured with worldwide or cumulative emissions than with one country's annual totals.
+
+\newpage
+
+# References
+
+\begingroup
+\setlength{\parindent}{0pt}
+\everypar{\hangindent=0.5in\hangafter=1}
+
+Fox, John, and Sanford Weisberg. _An R Companion to Applied Regression_. 3rd ed., Sage, 2019.
+
+Intergovernmental Panel on Climate Change. "Summary for Policymakers." _Climate Change 2021: The Physical Science Basis. Contribution of Working Group I to the Sixth Assessment Report of the Intergovernmental Panel on Climate Change_, edited by V. Masson-Delmotte et al., Cambridge UP, 2021, pp. 3--32, <https://doi.org/10.1017/9781009157896.001>.
+
+"Lab 3: Regression Diagnostics and Transformations." _STA 206_, Fall 2026, 14 Oct. 2026. Course lab materials.
+
+"Lab 4." _STA 206_, Fall 2026, 28 Oct. 2026. Course lab materials.
+
+"Lab 5: Categorical Predictors and Polynomial Regression." _STA 206_, Fall 2026, 4 Nov. 2026. Course lab materials.
+
+"Lab 6: Partial Coefficients and the Bias-Variance Trade-off." _STA 206_, Fall 2026, 18 Nov. 2026. Course lab materials.
+
+"Lab 7: Model Selection, Cross-Validation and Test-Set Assessment." _STA 206_, Fall 2026, 25 Nov. 2026. Course lab materials.
+
+"Lab 8." _STA 206_, Fall 2026, 30 Nov. 2026. Course lab materials.
+
+Lo Bello, Alessandro. _Agri-food CO2 Emission Dataset - Forecasting ML_. Kaggle, 2023, <https://www.kaggle.com/datasets/alessandrolobello/agri-food-co2-emission-dataset-forecasting-ml>.
+
+R Core Team. _R: A Language and Environment for Statistical Computing_. Version `r getRversion()`, R Foundation for Statistical Computing, `r R.version$year`, <https://www.R-project.org/>.
+
+Venables, W. N., and B. D. Ripley. _Modern Applied Statistics with S_. 4th ed., Springer, 2002.
+
+\endgroup
+
 \newpage
 
 # Appendix
