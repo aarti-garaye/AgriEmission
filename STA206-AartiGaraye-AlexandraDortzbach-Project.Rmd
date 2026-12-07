@@ -29,6 +29,17 @@ header-includes:
 - \DeclareUnicodeCharacter{2060}{\nolinebreak}
 - \DeclareMathOperator{\Var}{Var}
 - \newcommand{\indep}{\perp\!\!\!\perp}
+- \usepackage{titlesec}
+- \titlespacing*{\section}{0pt}{1ex}{0.5ex}
+- \titlespacing*{\subsection}{0pt}{0.8ex}{0.4ex}
+- \titlespacing*{\subsubsection}{0pt}{0.6ex}{0.3ex}
+- \usepackage[skip=2pt]{caption}
+- \setlength{\textfloatsep}{8pt}
+- \setlength{\floatsep}{6pt}
+- \setlength{\intextsep}{6pt}
+- \usepackage[margin=0.8in]{geometry}
+- \renewcommand{\arraystretch}{0.9}
+geometry: margin=0.8in
 editor_options:
   markdown:
     wrap: 72
@@ -39,18 +50,12 @@ knitr::opts_chunk$set(echo = FALSE)
 ```
 
 # Abstract
-
-Agri-food systems are a major source of greenhouse gas emissions. Using the Agri-food CO2 Emission dataset, we applied linear regression to seven countries from 1990 to 2020 to investigate (1) which supply-chain stages and agricultural practices are associated with observed surface temperature changes and (2) how demographic composition relates to total agri-food emissions. Models were trained on 1990–2015 and evaluated on 2016–2020. For the first question, we grouped 22 emission sources into four supply-chain stages and compared nested models accounting for country and year. We found no evidence of an association between emissions and temperature change, either jointly or individually. Instead, temperature change followed country differences and a common warming trend of approximately 0.25°C per decade. For the second question, a log-transformed model using urban and rural population, country indicators, and a year trend explained 94% of training variation and 86% of test variation in emissions. Both population measures were positively associated with total emissions.
+Agri-food systems are a major source of greenhouse gas emissions. Using data from 1990–2020, we examined (1) whether agri-food supply-chain emissions were associated with surface temperature change and (2) how demographic characteristics related to total agri-food emissions. For Question 1, we analyzed seven countries and grouped 22 emission sources into four supply-chain stages. After accounting for country and year, none of the stages was associated with temperature change. Instead, temperature differences were explained mainly by country effects and a common warming trend. For Question 2, a log-linear regression using urban and rural population, country indicators, and year explained about 94% of the variation in training data and 86% in testing data. Both urban and rural populations were positively associated with total emissions.
 
 # Introduction
-
-Agri-food systems contribute substantially to global greenhouse gas emissions through agricultural production, land-use changes, food processing, transportation, and consumption. Emissions vary across countries due to differences in population, urbanization, agricultural practices, land availability, and forest dynamics. We investigate which supply-chain stages are associated with surface temperature change and how demographic characteristics relate to total agri-food emissions.
-
-We use the Agri-food CO2 Emission Dataset Forecasting ML, curated by Alessandro Lo Bello on Kaggle. Compiled from approximately a dozen FAO and IPCC sources, the dataset contains 6,965 annual observations across 236 countries and regions from 1990 to 2020. Its 31 variables cover agricultural emissions, food supply-chain activities, land-use changes, population characteristics, and average temperature. Emissions are measured in kilotons (kt) of CO2 equivalent, population variables represent population counts, and temperature is measured in degrees Celsius.
+Agri-food systems contribute substantially to greenhouse gas emissions through agricultural production, land use, processing, transportation, and consumption. Using the Agri-food CO2 Emission Dataset (1990–2020), we address two questions: (1) whether agri-food emission sources are associated with surface temperature change and (2) how demographic characteristics relate to total agri-food emissions. The dataset contains annual observations on emissions, population, land use, and temperature across 236 countries and regions. Emissions are measured in kilotons of CO2 equivalent and temperature in degrees Celsius.
 
 # Methods and Results
-
-## Data Preparation
 
 We organized observations by country and year and used a chronological split to evaluate how well historical relationships generalize to later years. Data from 1990–2015 were used for training, while 2016–2020 were reserved for testing. The training and testing datasets contained 5,830 observations across 236 areas and 1,135 observations across 227 areas, respectively.
 
@@ -81,7 +86,7 @@ test_data <- agri %>%
 
 ### Country Selection
 
-Of the 194 countries with complete records from 1990–2020, we selected seven for comparison: the United States, China, India, Brazil, Indonesia, Australia, and Germany. Each has 31 annual observations, providing consistent temporal coverage across both datasets. These countries were deliberately selected to represent differences in population, urbanization, agricultural production, and land-use characteristics. For example, the United States, China, and India have large populations and agricultural sectors; Brazil and Indonesia have important forest and land-use dynamics; Australia offers different land and agricultural conditions; and Germany provides a highly urbanized, developed European comparison. This selection provides diverse national contexts but is not intended to represent all countries statistically.
+Of the 194 countries with complete records from 1990–2020, we selected seven countries (United States, China, India, Brazil, Indonesia, Australia, and Germany) to provide variation in population, urbanization, agricultural production, and land-use characteristics. This subset is intended for comparison rather than statistical representation of all countries. For example: US, China, and India have large population, Indonesia have important forest and land uses etc. 
 
 ```{r dataselection, echo=FALSE}
 # Select seven countries for comparison
@@ -99,9 +104,6 @@ selected_countries <- c(
 selected_data <- agri %>%
   filter(Area %in% selected_countries)
 ```
-
-
-
 
 ## Question 1
 
@@ -180,7 +182,7 @@ train_q1 <- train_q1[complete.cases(train_q1), ]
 ippu_cor_q1 <- sapply(train_q1[q1_vars], cor, y = train_q1$IPPU)
 ```
 
-Across the 22 food supply chain sources and IPPU in the training data, only one value was missing: on-farm energy use for Germany in 1990. We removed this observation so that all candidate models were fit to the same 181 observations. We also excluded emissions from industrial processes and product use (IPPU). IPPU is not a food-chain stage and may overlap with sources such as food retail. It was also correlated between 0.80 and 0.98 with seven food-chain sources (\autoref{tab:appendix-range-q1}).
+Only one training observation contained a missing value (Germany, 1990, on-farm energy use) and was removed. We excluded industrial processes and product use (IPPU) because it is not part of the agri-food supply chain and was highly correlated (between 0.80 and 0.98) with several emissions variables (\autoref{tab:appendix-range-q1}).
 
 ```{r eda-q1, echo=FALSE}
 # Total emissions in each stage
@@ -215,15 +217,13 @@ cor_log_q1 <- cor(train_q1[log_vars])
 dimnames(cor_log_q1) <- list(log_labels, log_labels)
 ```
 
-Pre-production, farm, and post-production totals were positive and strongly right-skewed (\autoref{tab:appendix-stages-q1}, \autoref{fig:appendix-histograms-q1}). We log-transformed these three totals. Land use took negative values, from -707,379 to 1,523,165 kt, so we rescaled it to Mt CO2 equivalent instead of logging it. We kept temperature change on its original scale because Box-Cox requires a positive response, and temperature change was negative in some years and roughly symmetric.
-
-Temperature change correlated most with year ($r = 0.43$) and only weakly with each log stage ($|r| \le 0.15$; \autoref{tab:appendix-log-correlations-q1}). No individual source had a correlation above 0.22 in absolute value (\autoref{tab:appendix-range-q1}). The logged stages were highly correlated with each other, with $r = 0.95$ between pre- and post-production. The stage totals also formed distinct bands by country and drifted over time (\autoref{fig:appendix-pairs-q1}). Any association between a stage and temperature could therefore be confounded with country and year.
+Pre-production, farm, and post-production emissions were strongly right-skewed (\autoref{tab:appendix-stages-q1}, \autoref{fig:appendix-histograms-q1}) and were log-transformed, while land-use emissions were rescaled to Mt CO2 equivalent because they included negative values. Temperature change remained on its original scale. Temperature correlated most strongly with year ($r = 0.43$) and only weakly with the emission stages ($|r| \le 0.15$). The stage totals were also highly correlated with one another and varied systematically by country, motivating adjustment for both country and year in subsequent models.
 
 ### Models for Question 1
 
 We fitted four nested models with average temperature change as the response. Model 1 contained the four stage totals: log pre-production, log farm practices, land use (Mt), and log post-production. Model 2 added country indicators, and Model 3 added a linear year trend centered at 1990. Model 0 contained only country and year.
 
-\autoref{tab:tests-q1} reports partial F-tests. The key test compared Model 0 with Model 3 to ask whether the stages added anything once country and year were in the model. We checked this test three ways: we added the squared centered stage totals to Model 3, replaced the year trend with year indicators, and refitted without cases whose Cook's distance exceeded $4/(n - p)$. Because the stages were highly collinear, with variance inflation factors in Model 3 up to 278.6 for farm practices (\autoref{tab:appendix-vif-q1}), we also added each stage to Model 0 on its own. Partial $R^2$ is the share of Model 0's residual sum of squares removed by that stage.
+\autoref{tab:tests-q1} reports partial F-tests. The key test compared Model 0 with Model 3 to ask whether the stages added anything once country and year were in the model. We assessed robustness by allowing nonlinear stage effects, replacing the linear year trend with year indicators, and removing influential observations. Because the stages were highly collinear (\autoref{tab:appendix-vif-q1}), we also added each stage individually to Model 0. Partial $R^2$ measures the share of Model 0 residual variation explained by each stage.
 
 ```{r tests-q1, echo=FALSE}
 train_q1$Year_Centered <- train_q1$Year - 1990
@@ -289,10 +289,10 @@ knitr::kable(
                          single_q1[, 3]),
              Partial_R2 = c(rep(NA, 6), single_q1[, 4])),
   digits = 4, row.names = FALSE,
-  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  format = "latex", booktabs = TRUE, linesep = "", position = "!htbp",
   col.names = c("Test", "DF", "F-statistic", "P-value", "Partial R-squared"),
   caption = paste0("Partial F-tests for Question 1. The last four rows add ",
-                   "each stage alone to Model 0")
+                   "each stage alone to Model 0", booktabs = TRUE)
 )
 ```
 
@@ -335,7 +335,7 @@ knitr::kable(
   data.frame(Model = c("Model 0", "Model 3"),
              rbind(compare_q1(model0_q1), compare_q1(model3_q1))),
   digits = 3, row.names = FALSE,
-  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  format = "latex", booktabs = TRUE, linesep = "", position = "!htbp",
   col.names = c("Model", "R-sq.", "Adj. R-sq.", "AIC", "BIC", "CV RMSE",
                 "Test RMSE", "Test R-sq.", "PI coverage"),
   caption = paste0("Fit, selection, and prediction for Model 0 and Model 3. ",
@@ -345,7 +345,7 @@ knitr::kable(
 )
 ```
 
-Model 0 had the higher adjusted $R^2$ and the lower AIC, BIC, and cross-validation error. Stepwise searches from Model 3 with the AIC and BIC penalties also removed all four stages (\autoref{tab:appendix-stepwise-q1}). On the testing data, Model 3 did slightly better (RMSE 0.349 vs. 0.371), and its prediction intervals covered 94.3% of observations versus 88.6%. This gain was small, came from 35 observations, and did not appear in cross-validation. We therefore selected Model 0 as the final model for Question 1:
+Model 0 achieved better overall model-selection and cross-validation performance than Model 3 (higher adjusted $R^2$ and the lower AIC, BIC, and cross-validation error (\autoref{tab:appendix-stepwise-q1})). Although Model 3 had slightly lower test error, the improvement was small and not reflected in cross-validation. We therefore selected Model 0 as the final model for Question 1:
 $$Y_{it} = \beta_0 + \sum_{c=1}^{6} \gamma_c D_{ci} + \beta_1 (t - 1990) + \varepsilon_{it}, \qquad \varepsilon_{it} \overset{\text{iid}}{\sim} N(0, \sigma^2),$$
 where $Y_{it}$ is the average temperature change ($^\circ$C) for country $i$ in year $t$, $D_{ci}$ are indicators for Brazil, China, Germany, India, Indonesia, and the United States (Australia is the reference country), and $\beta_1$ is the common yearly trend. The model assumes a linear mean and independent, normally distributed errors with constant variance.
 
@@ -359,7 +359,7 @@ year_q1 <- round(c(coef(model0_q1)["Year_Centered"],
 
 In Model 0, average temperature change rose by an estimated `r year_q1[1]`$^\circ$C per year (95% CI `r year_q1[2]` to `r year_q1[3]`), holding country fixed. In Model 3, all four stage coefficients had 95% confidence intervals containing zero, and their added-variable plots were nearly flat (\autoref{tab:appendix-coefficients-q1}, \autoref{fig:appendix-av-plots-q1}). \autoref{fig:diagnostics-q1} checks the errors of Model 3, on which the partial F-tests rely. Removing the four stages reduced the residual sum of squares by only 0.208, so Model 0 has nearly identical residuals and the same checks apply to the final model.
 
-```{r diagnostics-q1, echo=FALSE, fig.width=12, fig.height=3.4, out.width="100%", fig.align="center", fig.pos="H", fig.cap="Diagnostic plots for Model 3: residuals against fitted values (mean), scale-location plot (variance), normal Q-Q plot (normality), and residuals against year by country (independence). Colors identify countries as in \\autoref{fig:temperature-trend}."}
+```{r diagnostics-q1, echo=FALSE, fig.width=12, fig.height=3.4, out.width="100%", fig.align="center", fig.pos="!htbp", fig.cap="Diagnostic plots for Model 3: residuals against fitted values (mean), scale-location plot (variance), normal Q-Q plot (normality), and residuals against year by country (independence). Colors identify countries as in \\autoref{fig:temperature-trend}."}
 # Diagnostic plots for Model 3
 titles <- as.list(c("Mean", "Normality", "Variance"))
 
@@ -378,31 +378,19 @@ abline(h = 0, lty = 2, col = "gray50")
 par(old_par)
 ```
 
-The residuals showed no pattern against the fitted values. Their spread rose slightly with the fitted values. The Q-Q plot had a heavier lower tail from observations 100 and 114. Residuals within each country stayed around zero over time, with Germany varying most. We judged these departures mild and kept the original scale. Leverage, outlier, and Cook's distance flags are in \autoref{tab:appendix-influence-q1}.
+Diagnostic plots indicated only mild departures from normality and constant variance, with no serious violations of model assumptions. Similar conclusions applied to both Models 0 and 3. We judged these departures mild and kept the original scale. Leverage, outlier, and Cook's distance flags are in \autoref{tab:appendix-influence-q1}.
 
 ### Conclusion for Question 1
 
-We found no evidence that any stage of the agri-food supply chain was associated with average temperature change in these seven countries once country differences and the common warming trend were taken into account. This held for the four stages jointly and individually, with squared terms, with separate year indicators, and without influential cases, and both AIC and BIC selected the country and year model. Ranked by partial $R^2$, post-production and land use were the most strongly associated stages. However, each explained less than 1% of the remaining variation, and the differences between stages were negligible. Country and the year trend together accounted for about 42% of the variation in temperature change (Model 0, $R^2$ = 0.416), and Model 0 estimated the common trend at about `r 10 * year_q1[1]`$^\circ$C per decade (95% CI `r 10 * year_q1[2]` to `r 10 * year_q1[3]`).
+We found no evidence that agri-food supply-chain stages were associated with temperature change after accounting for country and year. This conclusion was unchanged across multiple robustness checks and model-selection procedures. Country and the year trend together accounted for about 42% of the variation in temperature change (Model 0, $R^2$ = 0.416), and Model 0 estimated the common trend at about `r 10 * year_q1[1]`$^\circ$C per decade (95% CI `r 10 * year_q1[2]` to `r 10 * year_q1[3]`).
 
-These results describe associations, not causal effects. One possible explanation for the null result is that CO2 mixes globally, so a country's temperature may reflect worldwide emissions, which the common year trend partly captures, more than its own agri-food emissions. The analysis was also limited to seven countries and to stage totals. The strong collinearity among the stages limited the precision of their individual estimates, and interactions between stages were not tested.
-
-
-
-
-
-
-
-
-
-
-
-
+These findings are associative rather than causal. One possible explanation is that temperature change reflects cumulative global emissions rather than emissions from any individual country. In addition, strong collinearity among emission stages limited the precision of stage-specific estimates.
 
 ## Question 2
 
 Now we must look at the global trend of the total emission and how the total emission behaves in these countries as time goes on.
 
-```{r total-emission-global, fig.width=12, fig.height=3.5, out.width="100%", fig.align="center", fig.pos="H", echo=FALSE, fig.cap="Total agri-food emissions across all areas (left) and in the seven selected countries (right), 1990--2020."}
+```{r total-emission-global, fig.width=12, fig.height=3.5, out.width="100%", fig.align="center", fig.pos="!htbp", echo=FALSE, fig.cap="Total agri-food emissions across all areas (left) and in the seven selected countries (right), 1990--2020."}
 # Calculate total emissions across all listed areas
 global_trend <- agri %>%
   group_by(Year) %>%
@@ -480,7 +468,7 @@ p1 + p2 +
 
 \autoref{fig:total-emission-global} compares the trend in total agri-food emissions across all areas with the trends in the seven selected countries. Total emissions across all areas generally increased over the study period, but the country trends differed: China rose sharply, Brazil declined after about 2011, and Germany and Australia stayed comparatively low and stable.
 
-We used total agri-food emissions (total_emission) as the response and urban and rural population as the main demographic predictors. We also calculated total population and the urbanization rate (the urban share of the population) to separate population size from urbanization.
+For Question 2, total agri-food emissions were modeled as a function of urban and rural population. We also considered total population and urbanization rate as alternative demographic measures.
 
 ```{r PreparedataQuestion2, echo=FALSE}
 # Prepare data for Question 2
@@ -515,7 +503,6 @@ test_q2 <- q2_data %>%
   filter(Year >= 2016)
 ```
 
-### EDA for Question 2
 
 ```{r edaq2, echo=FALSE}
 # Descriptive statistics
@@ -663,7 +650,7 @@ extension_table <- data.frame(
 knitr::kable(
   rbind(anova_table, extension_table),
   digits = 3, row.names = FALSE,
-  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  format = "latex", booktabs = TRUE, linesep = "", position = "!htbp",
   col.names = c(
     "Model Comparison",
     "Variables Added",
@@ -680,11 +667,9 @@ Adding country indicators significantly reduced the residual sum of squares (F =
 
 ### Regression Diagnostics
 
-The diagnostic plots for the original-scale model (\autoref{fig:appendix-diagnostics-q2}) indicated departures from normality and nonconstant residual variance. In particular, the Q-Q plot showed substantial deviations in the tails, while the Scale-Location plot suggested increasing residual variability. To address these issues, we fitted a second model using the natural logarithm of total emissions as the response.
+Diagnostic plots for the original-scale model (\autoref{fig:appendix-diagnostics-q2}) suggested nonconstant variance and departures from normality. A log transformation of total emissions improved residual behavior (\autoref{fig:diagnostics-q2}) and was therefore adopted for all subsequent analyses. Although some deviations from normality and a few unusual observations remained, the overall diagnostics were more satisfactory.
 
-The log-transformed model showed improved residual behavior (\autoref{fig:diagnostics-q2}), particularly in the distribution and consistency of residual variance. Although some deviations from normality and a few unusual observations remained, the overall diagnostics were more satisfactory. Therefore, we retain the log-transformed model for the remaining analysis. All observations were kept in the dataset.
-
-```{r diagnostics-q2, fig.width=12, fig.height=3.4, out.width="100%", fig.align="center", fig.pos="H", fig.cap="Diagnostic plots for the log-transformed model: residuals against fitted values, normal Q-Q plot, scale-location plot, and residuals against leverage."}
+```{r diagnostics-q2, fig.width=12, fig.height=3.4, out.width="100%", fig.align="center", fig.pos="!htbp", fig.cap="Diagnostic plots for the log-transformed model: residuals against fitted values, normal Q-Q plot, scale-location plot, and residuals against leverage."}
 # Log-transformed model
 model_log <- lm(
   log(total_emission) ~ Urban_Centered +
@@ -749,7 +734,7 @@ main_coef_table$Term <- c("Urban population (millions, centered)",
 knitr::kable(
   main_coef_table,
   digits = 4, row.names = FALSE,
-  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  format = "latex", booktabs = TRUE, linesep = "", position = "!htbp",
   col.names = c(
     "Predictor",
     "Estimate",
@@ -811,7 +796,7 @@ R_squared <- 1 -
          mean(test_model$Actual_Emission))^2)
 ```
 
-```{r prediction-plot-q2, fig.width=7, fig.height=4.5, out.width="55%", fig.align="center", fig.pos="H", fig.cap="Actual versus predicted total emissions for the 2016--2020 testing data. The dashed line marks equal actual and predicted values."}
+```{r prediction-plot-q2, fig.width=7, fig.height=4.5, out.width="55%", fig.align="center", fig.pos="!htbp", fig.cap="Actual versus predicted total emissions for the 2016--2020 testing data. The dashed line marks equal actual and predicted values."}
 # Actual vs. predicted plot
 ggplot(test_model,
        aes(x = Actual_Emission,
@@ -832,20 +817,11 @@ ggplot(test_model,
   theme(legend.position = "bottom")
 ```
 
-We applied the final model to the 35 held-out observations from 2016–2020 and transformed the predictions back to the original emissions scale. The test RMSE was 326,440.97 kt CO2 equivalent, the MAE was 250,630.60 kt CO2 equivalent, and the test-set $R^2$ was 0.8557.
-
-The observed-versus-predicted plot (\autoref{fig:prediction-plot-q2}) shows that predictive accuracy varies across countries. In particular, the model underpredicts emissions for China and the United States while generally overpredicting emissions for India. Despite these country-specific differences, the model captures much of the overall variation in emissions across the test observations.
-
+On the 35 testing observations (2016–2020), the model achieved an RMSE of 326,441 kt CO2 equivalent, an MAE of 250,631 kt CO2 equivalent, and a test $R^2$ of 0.856 (\autoref{fig:prediction-plot-q2}). Predicted and observed emissions aligned reasonably well, although emissions were generally underpredicted for China and the United States and overpredicted for India. Despite these country-specific differences, the model captures much of the overall variation in emissions across the test observations.
 
 # Conclusions and Discussion
 
-## Question 1
-
-We investigated which agri-food supply-chain stages were associated with surface temperature change by grouping 22 emission sources into four stages: pre-production, farm practices, land use, and post-production. After accounting for country and year, none of the stages showed a significant association with temperature change, either jointly (F = 0.415, p = 0.797) or individually. This result remained consistent across model extensions and influence checks.
-
-Our final model (Model 0), containing only country indicators and a linear year trend, estimated a common warming rate of approximately r 10 * year_q1[1]$^\circ$C per decade (95% CI: r 10 * year_q1[2] to r 10 * year_q1[3]). It explained about 42% of the variation in temperature change, while its prediction intervals covered 88.6% of the test observations, indicating some underestimation of uncertainty.
-
-## Question 2
+We investigated which agri-food supply-chain stages were associated with surface temperature change by grouping 22 emission sources into four stages: pre-production, farm practices, land use, and post-production. After accounting for country and year, none of the stages showed a significant association with temperature change, either jointly (F = 0.415, p = 0.797) or individually. This result remained consistent across model extensions and influence checks.Our final model (Model 0), containing only country indicators and a linear year trend, estimated a common warming rate of approximately r 10 * year_q1[1]$^\circ$C per decade (95% CI: r 10 * year_q1[2] to r 10 * year_q1[3]). It explained about 42% of the variation in temperature change, while its prediction intervals covered 88.6% of the test observations, indicating some underestimation of uncertainty.
 
 We asked how a country's demographic composition related to its total agri-food emissions. Our final model regressed the log of total emissions on urban and rural population, country indicators, and a linear year trend. Larger urban and rural populations were both associated with higher emissions. One million more urban residents was associated with about 0.46% higher emissions (95% CI 0.39% to 0.53%), and one million more rural residents with about 0.25% higher emissions (95% CI 0.17% to 0.34%). After accounting for population, emissions fell by about 0.88% per year. Total population and urbanization rate did not describe emissions better than urban and rural population. The model explained about 94% of the variation in log emissions in the training data and about 86% of the variation in 2016--2020 emissions, but it underpredicted China and the United States and overpredicted India. Because urban and rural population were strongly correlated (r = 0.794), their separate effects are hard to tell apart.
 
@@ -945,7 +921,7 @@ knitr::kable(
 )
 ```
 
-```{r appendix-histograms-q1, echo=FALSE, fig.width=12, fig.height=5.5, out.width="100%", fig.align="center", fig.pos="H", fig.cap="Distributions of average temperature change, the stage totals (kt CO2 equivalent), land use (Mt CO2 equivalent), and the log stage totals in the training data."}
+```{r appendix-histograms-q1, echo=FALSE, fig.width=12, fig.height=5.5, out.width="100%", fig.align="center", fig.pos="!htbp", fig.cap="Distributions of average temperature change, the stage totals (kt CO2 equivalent), land use (Mt CO2 equivalent), and the log stage totals in the training data."}
 # Histograms before and after the log transformation
 hist_vars <- c("Average.Temperature..C", log_stages, "Land_Use_Mt",
                paste0("log_", log_stages))
@@ -968,7 +944,7 @@ knitr::kable(cor_log_q1, digits = 2,
                               "training data"))
 ```
 
-```{r appendix-pairs-q1, echo=FALSE, fig.width=8, fig.height=8, out.width="75%", fig.align="center", fig.pos="H", fig.cap="Scatterplot matrix of average temperature change, year, and the stage totals in the training data. Colors identify countries as in \\autoref{fig:temperature-trend}."}
+```{r appendix-pairs-q1, echo=FALSE, fig.width=8, fig.height=8, out.width="75%", fig.align="center", fig.pos="!htbp", fig.cap="Scatterplot matrix of average temperature change, year, and the stage totals in the training data. Colors identify countries as in \\autoref{fig:temperature-trend}."}
 # Scatterplot matrix
 pairs(train_q1[eda_vars], labels = eda_labels, pch = 19, cex = 0.4,
       cex.labels = 1, col = country_cols[train_q1$Area])
@@ -1022,7 +998,7 @@ knitr::kable(
 )
 ```
 
-```{r appendix-av-plots-q1, echo=FALSE, fig.width=12, fig.height=3.4, out.width="100%", fig.align="center", fig.pos="H", fig.cap="Added-variable plots for the four stage totals in Model 3. Both axes show residuals after adjusting for the other three stages, country, and year. Each line's slope equals the stage's coefficient in Model 3."}
+```{r appendix-av-plots-q1, echo=FALSE, fig.width=12, fig.height=3.4, out.width="100%", fig.align="center", fig.pos="!htbp", fig.cap="Added-variable plots for the four stage totals in Model 3. Both axes show residuals after adjusting for the other three stages, country, and year. Each line's slope equals the stage's coefficient in Model 3."}
 # Added-variable plots for the stages in Model 3
 old_par <- par(mfrow = c(1, 4), mar = c(4, 4, 2, 1))
 for (j in seq_along(stage_terms)) {
