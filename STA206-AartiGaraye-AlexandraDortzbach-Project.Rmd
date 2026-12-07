@@ -40,19 +40,19 @@ knitr::opts_chunk$set(echo = FALSE)
 
 # Abstract
 
-Agri-food systems are a major source of greenhouse gas emissions. We applied linear regression to the Agri-food CO2 Emission dataset, compiled from the Food and Agriculture Organization (FAO) and the Intergovernmental Panel on Climate Change (IPCC), for seven countries from 1990 to 2020. We asked (1) which stages of the agri-food supply chain and agricultural practices are most strongly associated with observed surface temperature changes and (2) how a country's demographic composition relates to its total agri-food emissions. Models were fit to 1990–2015 and evaluated on 2016–2020. For the first question, we grouped 22 emission sources into four supply-chain stages and compared nested linear models with country indicators and a year trend. After accounting for country and year, we found no evidence that any stage was associated with temperature change, jointly or individually, and this result held across model extensions and influence checks. Temperature change instead followed country differences and a common warming trend of about 0.25$^\circ$C per decade. For the second question, a log-transformed model with urban and rural population, country indicators, and a year trend explained about 94% of the variation in log emissions in the training data and about 86% of the variation in emissions in the testing data. Both urban and rural population were positively associated with total emissions.
+Agri-food systems are a major source of greenhouse gas emissions. Using the Agri-food CO2 Emission dataset, we applied linear regression to seven countries from 1990 to 2020 to investigate (1) which supply-chain stages and agricultural practices are associated with observed surface temperature changes and (2) how demographic composition relates to total agri-food emissions. Models were trained on 1990–2015 and evaluated on 2016–2020. For the first question, we grouped 22 emission sources into four supply-chain stages and compared nested models accounting for country and year. We found no evidence of an association between emissions and temperature change, either jointly or individually. Instead, temperature change followed country differences and a common warming trend of approximately 0.25°C per decade. For the second question, a log-transformed model using urban and rural population, country indicators, and a year trend explained 94% of training variation and 86% of test variation in emissions. Both population measures were positively associated with total emissions.
 
 # Introduction
 
-The agricultural and food production sectors play a substantial role in global greenhouse gas emissions, which are generated throughout the food supply chain, from agricultural production and land-use changes to food processing, transportation, and consumption. This impact is not uniform across countries: differences in population size, urbanization, agricultural practices, land availability, and forest dynamics can contribute to substantial variation in national emission patterns. We therefore ask which supply-chain stages are most strongly associated with surface temperature change, and how a country's demographic characteristics relate to its total agri-food emissions.
+Agri-food systems contribute substantially to global greenhouse gas emissions through agricultural production, land-use changes, food processing, transportation, and consumption. Emissions vary across countries due to differences in population, urbanization, agricultural practices, land availability, and forest dynamics. We investigate which supply-chain stages are associated with surface temperature change and how demographic characteristics relate to total agri-food emissions.
 
-To investigate these questions, we use the Agri-food CO2 Emission Dataset Forecasting ML, curated by Alessandro Lo Bello and available through Kaggle. The dataset combines and preprocesses approximately a dozen sources from the Food and Agriculture Organization of the United Nations (FAO) and the Intergovernmental Panel on Climate Change (IPCC). It contains 6,965 annual observations across 236 countries and regions from 1990 through 2020, with 31 variables describing agricultural emissions, food supply-chain activities, land-use changes, population characteristics, and average temperature. Emission-related quantities are reported in kilotons (kt) of CO2 equivalent, while demographic variables represent population counts and average temperature is measured in degrees Celsius.
+We use the Agri-food CO2 Emission Dataset Forecasting ML, curated by Alessandro Lo Bello on Kaggle. Compiled from approximately a dozen FAO and IPCC sources, the dataset contains 6,965 annual observations across 236 countries and regions from 1990 to 2020. Its 31 variables cover agricultural emissions, food supply-chain activities, land-use changes, population characteristics, and average temperature. Emissions are measured in kilotons (kt) of CO2 equivalent, population variables represent population counts, and temperature is measured in degrees Celsius.
 
 # Methods and Results
 
 ## Data Preparation
 
-We organized the observations chronologically by country and year to facilitate the examination of temporal patterns. Since one of our objectives is to evaluate whether relationships identified in historical data generalize to subsequent years, we adopted a chronological training and testing split rather than randomly assigning observations. Observations from 1990–2015 were designated as the training dataset, while observations from 2016–2020 were reserved for testing. This provides 26 years of historical data for model development and five subsequent years for out-of-time evaluation. Across all areas, the training data contained 5,830 observations from 236 areas and the testing data 1,135 observations from 227 areas.
+We organized observations by country and year and used a chronological split to evaluate how well historical relationships generalize to later years. Data from 1990–2015 were used for training, while 2016–2020 were reserved for testing. The training and testing datasets contained 5,830 observations across 236 areas and 1,135 observations across 227 areas, respectively.
 
 ```{r data-preparation, message=FALSE, warning=FALSE, echo=FALSE}
 library(ggplot2)
@@ -62,7 +62,7 @@ library(knitr)
 library(scales)
 
 # Load the dataset
-agri <- read.csv("~/Desktop/AgriEmission/Data/Agrofood_co2_emission.csv")
+agri <- read.csv("Data/Agrofood_co2_emission.csv")
 
 # Make sure the country and year identifiers are correctly formatted
 agri$Area <- as.character(agri$Area)
@@ -81,7 +81,7 @@ test_data <- agri %>%
 
 ### Country Selection
 
-Of the 194 countries with complete annual records from 1990–2020, we selected seven countries for closer comparison: the United States, China, India, Brazil, Indonesia, Australia, and Germany. These countries were chosen to provide variation in population size, urbanization, agricultural production, land-use characteristics, and climate. Each selected country has 31 annual observations, consisting of 26 training observations (1990–2015) and five testing observations (2016–2020). We use this subset for both research questions, which allows us to examine differences in national emission and temperature trends while maintaining consistent temporal coverage. Note that many other countries in the dataset also have 30 or more observations, so this subset was chosen deliberately rather than because data were unavailable elsewhere. We include these countries because each country has something unique feature we would like to investigate. United States has large population, and extensive agricultural production. China has very large population and substantial cultivated land. India also has large population and major agricultural sector. Brazil has a big agricultural sector and important forest/land-use dynamics. Indonesia has interesting forest/land-use dynamics. Australia has large land area and different agricultural conditions. Germany is a highly developed, urbanized European country. This gives us a useful contrast in population, urbanization, agriculture, and land use. These are purposely selected examples, not a statistically representative sample of all countries.
+Of the 194 countries with complete records from 1990–2020, we selected seven for comparison: the United States, China, India, Brazil, Indonesia, Australia, and Germany. Each has 31 annual observations, providing consistent temporal coverage across both datasets. These countries were deliberately selected to represent differences in population, urbanization, agricultural production, and land-use characteristics. For example, the United States, China, and India have large populations and agricultural sectors; Brazil and Indonesia have important forest and land-use dynamics; Australia offers different land and agricultural conditions; and Germany provides a highly urbanized, developed European comparison. This selection provides diverse national contexts but is not intended to represent all countries statistically.
 
 ```{r dataselection, echo=FALSE}
 # Select seven countries for comparison
@@ -841,9 +841,9 @@ The observed-versus-predicted plot (\autoref{fig:prediction-plot-q2}) shows that
 
 ## Question 1
 
-We asked which stages of the agri-food supply chain were most strongly associated with surface temperature change. We grouped 22 emission sources into four stages: pre-production, farm practices, land use, and post-production. In these seven countries, none of the four stages was clearly associated with temperature change once we accounted for country and year. Adding the stages did not improve the model, either together (F = 0.415, p = 0.797) or one at a time. Post-production and land use came closest, but each explained only about 0.5% of the remaining variation, and every stage's 95% confidence interval included zero. This result held when we added squared stage terms, replaced the year trend with year indicators, removed influential cases, or used stepwise selection.
+We investigated which agri-food supply-chain stages were associated with surface temperature change by grouping 22 emission sources into four stages: pre-production, farm practices, land use, and post-production. After accounting for country and year, none of the stages showed a significant association with temperature change, either jointly (F = 0.415, p = 0.797) or individually. This result remained consistent across model extensions and influence checks.
 
-Our final model (Model 0) therefore used only country indicators and a linear year trend, with no emission terms. It estimated a common warming trend of about `r 10 * year_q1[1]`$^\circ$C per decade (95% CI `r 10 * year_q1[2]` to `r 10 * year_q1[3]`), with a separate baseline level for each country. The model explained about 42% of the variation in temperature change, so much of the year-to-year variation remained unexplained. Its 95% prediction intervals covered only 88.6% of the 2016--2020 observations, so the model understated the uncertainty of later years.
+Our final model (Model 0), containing only country indicators and a linear year trend, estimated a common warming rate of approximately r 10 * year_q1[1]$^\circ$C per decade (95% CI: r 10 * year_q1[2] to r 10 * year_q1[3]). It explained about 42% of the variation in temperature change, while its prediction intervals covered 88.6% of the test observations, indicating some underestimation of uncertainty.
 
 ## Question 2
 
@@ -851,15 +851,15 @@ We asked how a country's demographic composition related to its total agri-food 
 
 ## Limitations and Next Steps
 
-These results apply to seven purposely selected countries from 1990 to 2020 and may not hold for other countries or later years. Because the data were observational, they show associations rather than causal effects. For Question 1, carbon dioxide and other long-lived greenhouse gases mix throughout the atmosphere, so a country's temperature change likely depends more on worldwide emissions than on its own agri-food emissions, and the common year trend partly captures those worldwide emissions. The stage totals were also highly correlated with each other, and we did not test interactions between stages. For Question 2, population may stand in for other drivers of emissions, such as economic activity or agricultural production.
+Our findings are limited to seven selected countries from 1990–2020 and describe associations rather than causal relationships. For Question 1, global atmospheric mixing means temperature change depends on worldwide greenhouse gas emissions rather than a country's emissions alone. Additionally, the four emission stages were highly correlated, and interactions between stages were not examined. For Question 2, population may partly represent other factors, such as economic activity and agricultural production.
 
-Several next steps could address these limits. Using all 194 countries with complete records would add precision and more variation between countries. Question 1 could model lagged or cumulative emissions, since warming reflects emissions that build up over time. Question 2 could add data on income, diet, or agricultural output to explain the remaining differences between countries.
+Future work could include all 194 countries with complete records to improve geographic coverage. Modeling lagged or cumulative emissions may better capture their relationship with warming, while incorporating income, diet, and agricultural output could improve predictions of national emissions.
 
-Taken together, our results suggest that a country's agri-food emissions rose with its population, but its warming did not follow its own agri-food emissions. Instead, country differences and a common warming trend described temperature change better than any supply-chain stage. This agrees with the scientific consensus that warming depends on cumulative carbon dioxide emissions worldwide (IPCC 2021), so the climate impact of agri-food systems is likely better measured with worldwide or cumulative emissions than with one country's annual totals.
+Overall, population was positively associated with national agri-food emissions, but individual countries' emissions stages did not explain their temperature changes. Country differences and a common warming trend better described temperature patterns, consistent with the IPCC's conclusion that global warming is driven by cumulative worldwide CO2 emissions (IPCC 2021).
 
 \newpage
 
-# References
+# References and Declarations
 
 \begingroup
 \setlength{\parindent}{0pt}
@@ -886,6 +886,10 @@ Lo Bello, Alessandro. _Agri-food CO2 Emission Dataset - Forecasting ML_. Kaggle,
 R Core Team. _R: A Language and Environment for Statistical Computing_. Version `r getRversion()`, R Foundation for Statistical Computing, `r R.version$year`, <https://www.R-project.org/>.
 
 Venables, W. N., and B. D. Ripley. _Modern Applied Statistics with S_. 4th ed., Springer, 2002.
+
+*We used AI to make the figures prettier and to debug code. We also used AI to paraphrase some of the introduction and conclusion to shorten the length of the project. The data selection, questions, code, and approach to answer these questions were NOT done with AI.
+
+*We collaborated by creating a [GitHub repo](https://github.com/aarti-garaye/AgriEmission.git) for this project which holds our commit histories and though process while creating this project. 
 
 \endgroup
 
