@@ -1,0 +1,1090 @@
+---
+title: "Drivers of Agri-Food CO2 Emissions and Surface Temperature Warming: A Regression
+  Analysis (1990–2020)"
+author:
+- Aarti Garaye (asgaraye@ucdavis.edu)
+- Alex Dortzbach (akdortzbach@ucdavis.edu)
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    extra_dependencies: float
+  html_document:
+    df_print: paged
+subtitle: Prof. Jie Peng
+urlcolor: blue
+header-includes:
+- \usepackage{tikz}
+- \usepackage{amsmath}
+- \usepackage{amsthm}
+- \usepackage{dsfont}
+- \usepackage{bbm}
+- \usepackage{float}
+- \usepackage{booktabs}
+- \usepackage{cancel}
+- \usepackage{xcolor}
+- \DeclareMathOperator{\sign}{sign}
+- \DeclareMathOperator{\Cov}{Cov}
+- \DeclareMathOperator{\col}{col}
+- \DeclareMathOperator{\E}{\mathbb{E}}
+- \DeclareUnicodeCharacter{2060}{\nolinebreak}
+- \DeclareMathOperator{\Var}{Var}
+- \newcommand{\indep}{\perp\!\!\!\perp}
+editor_options:
+  markdown:
+    wrap: 72
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+# Abstract
+
+Agri-food systems are a major source of greenhouse gas emissions. We applied linear regression to the Agri-food CO2 Emission dataset, compiled from the Food and Agriculture Organization (FAO) and the Intergovernmental Panel on Climate Change (IPCC), for seven countries from 1990 to 2020. We asked (1) which stages of the agri-food supply chain and agricultural practices are most strongly associated with observed surface temperature changes and (2) how a country's demographic composition relates to its total agri-food emissions. Models were fit to 1990–2015 and evaluated on 2016–2020. For the first question, we grouped 22 emission sources into four supply-chain stages and compared nested linear models with country indicators and a year trend. After accounting for country and year, we found no evidence that any stage was associated with temperature change, jointly or individually, and this result held across model extensions and influence checks. Temperature change instead followed country differences and a common warming trend of about 0.25$^\circ$C per decade. For the second question, a log-transformed model with urban and rural population, country indicators, and a year trend explained about 94% of the variation in log emissions in the training data and about 86% of the variation in emissions in the testing data. Both urban and rural population were positively associated with total emissions.
+
+# Introduction
+
+The agricultural and food production sectors play a substantial role in global greenhouse gas emissions, which are generated throughout the food supply chain, from agricultural production and land-use changes to food processing, transportation, and consumption. This impact is not uniform across countries: differences in population size, urbanization, agricultural practices, land availability, and forest dynamics can contribute to substantial variation in national emission patterns. We therefore ask which supply-chain stages are most strongly associated with surface temperature change, and how a country's demographic characteristics relate to its total agri-food emissions.
+
+To investigate these questions, we use the Agri-food CO2 Emission Dataset Forecasting ML, curated by Alessandro Lo Bello and available through Kaggle. The dataset combines and preprocesses approximately a dozen sources from the Food and Agriculture Organization of the United Nations (FAO) and the Intergovernmental Panel on Climate Change (IPCC). It contains 6,965 annual observations across 236 countries and regions from 1990 through 2020, with 31 variables describing agricultural emissions, food supply-chain activities, land-use changes, population characteristics, and average temperature. Emission-related quantities are reported in kilotons (kt) of CO2 equivalent, while demographic variables represent population counts and average temperature is measured in degrees Celsius.
+
+# Methods and Results
+
+## Data Preparation
+
+We organized the observations chronologically by country and year to facilitate the examination of temporal patterns. Since one of our objectives is to evaluate whether relationships identified in historical data generalize to subsequent years, we adopted a chronological training and testing split rather than randomly assigning observations. Observations from 1990–2015 were designated as the training dataset, while observations from 2016–2020 were reserved for testing. This provides 26 years of historical data for model development and five subsequent years for out-of-time evaluation. Across all areas, the training data contained 5,830 observations from 236 areas and the testing data 1,135 observations from 227 areas.
+
+```{r data-preparation, message=FALSE, warning=FALSE, echo=FALSE}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(knitr)
+library(scales)
+
+# Load the dataset
+agri <- read.csv("~/Desktop/AgriEmission/Data/Agrofood_co2_emission.csv")
+
+# Make sure the country and year identifiers are correctly formatted
+agri$Area <- as.character(agri$Area)
+agri$Year <- as.integer(agri$Year)
+
+agri <- agri %>%
+  arrange(Area, Year)
+
+# Define the training and testing periods
+train_data <- agri %>%
+  filter(Year >= 1990, Year <= 2015)
+
+test_data <- agri %>%
+  filter(Year >= 2016, Year <= 2020)
+```
+
+### Country Selection
+
+Of the 194 countries with complete annual records from 1990–2020, we selected seven countries for closer comparison: the United States, China, India, Brazil, Indonesia, Australia, and Germany. These countries were chosen to provide variation in population size, urbanization, agricultural production, land-use characteristics, and climate. Each selected country has 31 annual observations, consisting of 26 training observations (1990–2015) and five testing observations (2016–2020). We use this subset for both research questions, which allows us to examine differences in national emission and temperature trends while maintaining consistent temporal coverage. Note that many other countries in the dataset also have 30 or more observations, so this subset was chosen deliberately rather than because data were unavailable elsewhere. We include these countries because each country has something unique feature we would like to investigate. United States has large population, and extensive agricultural production. China has very large population and substantial cultivated land. India also has large population and major agricultural sector. Brazil has a big agricultural sector and important forest/land-use dynamics. Indonesia has interesting forest/land-use dynamics. Australia has large land area and different agricultural conditions. Germany is a highly developed, urbanized European country. This gives us a useful contrast in population, urbanization, agriculture, and land use. These are purposely selected examples, not a statistically representative sample of all countries.
+
+```{r dataselection, echo=FALSE}
+# Select seven countries for comparison
+selected_countries <- c(
+  "United States of America",
+  "China",
+  "India",
+  "Brazil",
+  "Indonesia",
+  "Australia",
+  "Germany"
+)
+
+# Keep observations for the selected countries
+selected_data <- agri %>%
+  filter(Area %in% selected_countries)
+```
+
+
+
+
+## Question 1
+
+### Data Preparation and Exploratory Analysis for Question 1
+
+We first compared the trend in average temperature change across all areas with the trends in the seven selected countries (\autoref{fig:temperature-trend}).
+
+```{r temperature-trend, echo=FALSE, fig.width=7, fig.height=4, out.width="75%", fig.align="center", fig.pos="H", fig.cap="Average temperature change in the seven selected countries (colored) and the mean across all areas (black), 1990--2020."}
+# Mean temperature change across all areas
+global_temp <- aggregate(Average.Temperature..C ~ Year, data = agri, FUN = mean)
+
+country_cols <- c("Australia" = "orange", "Brazil" = "gold", "China" = "red",
+                  "Germany" = "darkgreen", "India" = "purple",
+                  "Indonesia" = "brown", "United States of America" = "blue")
+
+old_par <- par(mar = c(6, 4, 1, 1), cex.lab = 0.9, cex.axis = 0.8)
+
+# Temperature plot
+plot(Average.Temperature..C ~ Year, data = selected_data, type = "n",
+     xlab = "Year", ylab = "Average temperature change (°C)")
+for (k in names(country_cols)) {
+  rows <- selected_data$Area == k
+  lines(selected_data$Year[rows], selected_data$Average.Temperature..C[rows],
+        col = country_cols[k], lwd = 1.5)
+}
+lines(global_temp$Year, global_temp$Average.Temperature..C, lwd = 3)
+abline(h = 0, lty = 2, col = "gray50")
+legend("bottom", inset = c(0, -0.42), xpd = NA,
+       legend = c("All areas",
+                  sub("United States of America", "USA", names(country_cols))),
+       col = c("black", country_cols), lwd = c(3, rep(1.5, 7)), ncol = 4,
+       cex = 0.8, bty = "n")
+par(old_par)
+```
+
+Temperature change across all areas rose from about 0.3--0.6$^\circ$C in the early 1990s to about 1.5$^\circ$C by 2020. The seven countries followed the same upward trend with larger year-to-year swings, especially Germany. Temperature therefore varied with both year and country, so we accounted for both in our models.
+
+We grouped the 22 food-chain emission sources into four supply-chain stages: pre-production, farm practices, land use, and post-production (\autoref{tab:appendix-range-q1} lists the sources in each stage).
+
+```{r stages-q1, echo=FALSE}
+# Emission sources grouped by supply chain stage
+stages <- list(
+  Pre_Production  = c("Fertilizers.Manufacturing", "Pesticides.Manufacturing"),
+  Farm_Practices  = c("Rice.Cultivation", "Crop.Residues",
+                      "Manure.applied.to.Soils", "Manure.left.on.Pasture",
+                      "Manure.Management", "On.farm.energy.use",
+                      "On.farm.Electricity.Use"),
+  Land_Use        = c("Savanna.fires", "Forest.fires", "Forestland",
+                      "Net.Forest.conversion", "Drained.organic.soils..CO2.",
+                      "Fires.in.organic.soils",
+                      "Fires.in.humid.tropical.forests"),
+  Post_Production = c("Food.Processing", "Food.Transport", "Food.Packaging",
+                      "Food.Retail", "Food.Household.Consumption",
+                      "Agrifood.Systems.Waste.Disposal")
+)
+q1_vars <- unlist(stages, use.names = FALSE)
+stage_of <- rep(names(stages), lengths(stages))
+```
+
+```{r prepare-q1, echo=FALSE}
+# Prepare data for Question 1
+q1_data <- selected_data[, c("Area", "Year", "Average.Temperature..C", q1_vars,
+                             "IPPU")]
+
+train_q1 <- q1_data[q1_data$Year <= 2015, ]   # 1990–2015
+test_q1  <- q1_data[q1_data$Year >= 2016, ]   # 2016–2020
+
+# Missing values in the training data
+na_q1 <- colSums(is.na(train_q1))
+na_rows_q1 <- train_q1[!complete.cases(train_q1), c("Area", "Year")]
+
+# Complete-case training data
+train_q1 <- train_q1[complete.cases(train_q1), ]
+
+# Correlation of IPPU with the food supply chain sources
+ippu_cor_q1 <- sapply(train_q1[q1_vars], cor, y = train_q1$IPPU)
+```
+
+Across the 22 food supply chain sources and IPPU in the training data, only one value was missing: on-farm energy use for Germany in 1990. We removed this observation so that all candidate models were fit to the same 181 observations. We also excluded emissions from industrial processes and product use (IPPU). IPPU is not a food-chain stage and may overlap with sources such as food retail. It was also correlated between 0.80 and 0.98 with seven food-chain sources (\autoref{tab:appendix-range-q1}).
+
+```{r eda-q1, echo=FALSE}
+# Total emissions in each stage
+for (s in names(stages)) {
+  train_q1[[s]] <- rowSums(train_q1[stages[[s]]])
+  test_q1[[s]]  <- rowSums(test_q1[stages[[s]]])
+}
+
+# Log of the right-skewed stage totals
+log_stages <- c("Pre_Production", "Farm_Practices", "Post_Production")
+for (s in log_stages) {
+  train_q1[[paste0("log_", s)]] <- log(train_q1[[s]])
+  test_q1[[paste0("log_", s)]]  <- log(test_q1[[s]])
+}
+
+# Land use in Mt CO2 equivalent
+train_q1$Land_Use_Mt <- train_q1$Land_Use / 1000
+test_q1$Land_Use_Mt  <- test_q1$Land_Use / 1000
+
+# Correlations on the original and log scales
+eda_vars <- c("Average.Temperature..C", "Year", names(stages))
+eda_labels <- c("Temperature", "Year", "Pre-prod.", "Farm", "Land use",
+                "Post-prod.")
+cor_q1 <- cor(train_q1[eda_vars])
+dimnames(cor_q1) <- list(eda_labels, eda_labels)
+
+log_vars <- c("Average.Temperature..C", "Year", paste0("log_", log_stages),
+              "Land_Use_Mt")
+log_labels <- c("Temperature", "Year", "log Pre-prod.", "log Farm",
+                "log Post-prod.", "Land use (Mt)")
+cor_log_q1 <- cor(train_q1[log_vars])
+dimnames(cor_log_q1) <- list(log_labels, log_labels)
+```
+
+Pre-production, farm, and post-production totals were positive and strongly right-skewed (\autoref{tab:appendix-stages-q1}, \autoref{fig:appendix-histograms-q1}). We log-transformed these three totals. Land use took negative values, from -707,379 to 1,523,165 kt, so we rescaled it to Mt CO2 equivalent instead of logging it. We kept temperature change on its original scale because Box-Cox requires a positive response, and temperature change was negative in some years and roughly symmetric.
+
+Temperature change correlated most with year ($r = 0.43$) and only weakly with each log stage ($|r| \le 0.15$; \autoref{tab:appendix-log-correlations-q1}). No individual source had a correlation above 0.22 in absolute value (\autoref{tab:appendix-range-q1}). The logged stages were highly correlated with each other, with $r = 0.95$ between pre- and post-production. The stage totals also formed distinct bands by country and drifted over time (\autoref{fig:appendix-pairs-q1}). Any association between a stage and temperature could therefore be confounded with country and year.
+
+### Models for Question 1
+
+We fitted four nested models with average temperature change as the response. Model 1 contained the four stage totals: log pre-production, log farm practices, land use (Mt), and log post-production. Model 2 added country indicators, and Model 3 added a linear year trend centered at 1990. Model 0 contained only country and year.
+
+\autoref{tab:tests-q1} reports partial F-tests. The key test compared Model 0 with Model 3 to ask whether the stages added anything once country and year were in the model. We checked this test three ways: we added the squared centered stage totals to Model 3, replaced the year trend with year indicators, and refitted without cases whose Cook's distance exceeded $4/(n - p)$. Because the stages were highly collinear, with variance inflation factors in Model 3 up to 278.6 for farm practices (\autoref{tab:appendix-vif-q1}), we also added each stage to Model 0 on its own. Partial $R^2$ is the share of Model 0's residual sum of squares removed by that stage.
+
+```{r tests-q1, echo=FALSE}
+train_q1$Year_Centered <- train_q1$Year - 1990
+test_q1$Year_Centered  <- test_q1$Year - 1990
+stage_terms <- c("log_Pre_Production", "log_Farm_Practices", "Land_Use_Mt",
+                 "log_Post_Production")
+stage_names <- c("Pre-production (log)", "Farm practices (log)",
+                 "Land use (Mt)", "Post-production (log)")
+
+# Nested models
+model0_q1 <- lm(Average.Temperature..C ~ factor(Area) + Year_Centered,
+                data = train_q1)
+model1_q1 <- lm(reformulate(stage_terms, "Average.Temperature..C"),
+                data = train_q1)
+model2_q1 <- update(model1_q1, . ~ . + factor(Area))
+model3_q1 <- update(model2_q1, . ~ . + Year_Centered)
+
+# Squares of the centered stage totals
+for (v in stage_terms) {
+  train_q1[[paste0(v, "_sq")]] <- (train_q1[[v]] - mean(train_q1[[v]]))^2
+}
+model3_sq_q1 <- update(model3_q1, reformulate(c(".", paste0(stage_terms, "_sq"))))
+
+# Year indicators in place of the linear trend
+model0_fy_q1 <- lm(Average.Temperature..C ~ factor(Area) + factor(Year),
+                   data = train_q1)
+model3_fy_q1 <- update(model0_fy_q1, reformulate(c(".", stage_terms)))
+
+# Refit without the cases flagged by Cook's distance
+n_q1 <- nrow(train_q1)
+p_q1 <- length(coef(model3_q1))
+flag_D_q1 <- cooks.distance(model3_q1) > 4 / (n_q1 - p_q1)
+model0_del_q1 <- update(model0_q1, data = train_q1[!flag_D_q1, ])
+model3_del_q1 <- update(model3_q1, data = train_q1[!flag_D_q1, ])
+
+# Each stage added alone to Model 0
+single_q1 <- t(sapply(stage_terms, function(v) {
+  fit <- update(model0_q1, reformulate(c(".", v)))
+  test <- anova(model0_q1, fit)
+  c(test$Df[2], test$F[2], test$`Pr(>F)`[2],
+    (deviance(model0_q1) - deviance(fit)) / deviance(model0_q1))
+}))
+
+nested_q1 <- anova(model1_q1, model2_q1, model3_q1)
+tests_q1 <- list(anova(model0_q1, model3_q1), anova(model3_q1, model3_sq_q1),
+                 anova(model0_fy_q1, model3_fy_q1),
+                 anova(model0_del_q1, model3_del_q1))
+
+options(knitr.kable.NA = "")
+knitr::kable(
+  data.frame(Test = c("Country (Model 1 vs. 2)", "Year (Model 2 vs. 3)",
+                      "Four stages (Model 0 vs. 3)", "Squared stage terms",
+                      "Four stages, year indicators",
+                      "Four stages, influential cases removed",
+                      paste(stage_names, "alone")),
+             DF = c(nested_q1$Df[2:3], sapply(tests_q1, function(a) a$Df[2]),
+                    single_q1[, 1]),
+             F_Statistic = c(nested_q1$F[2:3],
+                             sapply(tests_q1, function(a) a$F[2]),
+                             single_q1[, 2]),
+             P_Value = c(nested_q1$`Pr(>F)`[2:3],
+                         sapply(tests_q1, function(a) a$`Pr(>F)`[2]),
+                         single_q1[, 3]),
+             Partial_R2 = c(rep(NA, 6), single_q1[, 4])),
+  digits = 4, row.names = FALSE,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  col.names = c("Test", "DF", "F-statistic", "P-value", "Partial R-squared"),
+  caption = paste0("Partial F-tests for Question 1. The last four rows add ",
+                   "each stage alone to Model 0")
+)
+```
+
+Country and year both improved the stage-only model, but the four stages did not improve Model 0 (p = 0.797), and none of the three checks changed this result. No stage was significant on its own either. Post-production and land use had the largest partial $R^2$ (0.0054 and 0.0053), but even these removed only about half a percent of the variation left by Model 0.
+
+\autoref{tab:compare-q1} compares Model 0 and Model 3 on fit, selection criteria, five-fold cross-validation on the training data, and prediction of the 2016--2020 testing data.
+
+```{r compare-q1, echo=FALSE}
+# Stepwise selection with AIC and BIC
+scope_q1 <- list(upper = ~ ., lower = ~ factor(Area) + Year_Centered)
+step_aic_q1 <- MASS::stepAIC(model3_q1, scope = scope_q1, direction = "both",
+                             k = 2, trace = FALSE)
+step_bic_q1 <- MASS::stepAIC(model3_q1, scope = scope_q1, direction = "both",
+                             k = log(n_q1), trace = FALSE)
+
+# Five-fold cross-validation
+set.seed(206)
+fold_q1 <- sample(rep(1:5, length.out = n_q1))
+cv_rmse_q1 <- function(f) {
+  cv_pred <- numeric(n_q1)
+  for (k in 1:5) {
+    fit_k <- lm(formula(f), data = train_q1[fold_q1 != k, ])
+    cv_pred[fold_q1 == k] <- predict(fit_k, newdata = train_q1[fold_q1 == k, ])
+  }
+  sqrt(mean((train_q1$Average.Temperature..C - cv_pred)^2))
+}
+
+# Fit, selection, and prediction measures
+compare_q1 <- function(f) {
+  pred_int <- predict(f, newdata = test_q1, interval = "prediction")
+  actual <- test_q1$Average.Temperature..C
+  pred <- pred_int[, "fit"]
+  c(summary(f)$r.squared, summary(f)$adj.r.squared, AIC(f), BIC(f),
+    cv_rmse_q1(f), sqrt(mean((actual - pred)^2)),
+    1 - sum((actual - pred)^2) / sum((actual - mean(actual))^2),
+    mean(actual >= pred_int[, "lwr"] & actual <= pred_int[, "upr"]))
+}
+
+knitr::kable(
+  data.frame(Model = c("Model 0", "Model 3"),
+             rbind(compare_q1(model0_q1), compare_q1(model3_q1))),
+  digits = 3, row.names = FALSE,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  col.names = c("Model", "R-sq.", "Adj. R-sq.", "AIC", "BIC", "CV RMSE",
+                "Test RMSE", "Test R-sq.", "PI coverage"),
+  caption = paste0("Fit, selection, and prediction for Model 0 and Model 3. ",
+                   "PI coverage is the share of testing observations inside ",
+                   "the 95 percent prediction intervals. Test MAE ranked the models ",
+                   "the same way as test RMSE and is omitted")
+)
+```
+
+Model 0 had the higher adjusted $R^2$ and the lower AIC, BIC, and cross-validation error. Stepwise searches from Model 3 with the AIC and BIC penalties also removed all four stages (\autoref{tab:appendix-stepwise-q1}). On the testing data, Model 3 did slightly better (RMSE 0.349 vs. 0.371), and its prediction intervals covered 94.3% of observations versus 88.6%. This gain was small, came from 35 observations, and did not appear in cross-validation. We therefore selected Model 0 as the final model for Question 1:
+$$Y_{it} = \beta_0 + \sum_{c=1}^{6} \gamma_c D_{ci} + \beta_1 (t - 1990) + \varepsilon_{it}, \qquad \varepsilon_{it} \overset{\text{iid}}{\sim} N(0, \sigma^2),$$
+where $Y_{it}$ is the average temperature change ($^\circ$C) for country $i$ in year $t$, $D_{ci}$ are indicators for Brazil, China, Germany, India, Indonesia, and the United States (Australia is the reference country), and $\beta_1$ is the common yearly trend. The model assumes a linear mean and independent, normally distributed errors with constant variance.
+
+### Final Model and Diagnostics for Question 1
+
+```{r final-q1, echo=FALSE}
+# Year trend in Model 0
+year_q1 <- round(c(coef(model0_q1)["Year_Centered"],
+                   confint(model0_q1)["Year_Centered", ]), 3)
+```
+
+In Model 0, average temperature change rose by an estimated `r year_q1[1]`$^\circ$C per year (95% CI `r year_q1[2]` to `r year_q1[3]`), holding country fixed. In Model 3, all four stage coefficients had 95% confidence intervals containing zero, and their added-variable plots were nearly flat (\autoref{tab:appendix-coefficients-q1}, \autoref{fig:appendix-av-plots-q1}). \autoref{fig:diagnostics-q1} checks the errors of Model 3, on which the partial F-tests rely. Removing the four stages reduced the residual sum of squares by only 0.208, so Model 0 has nearly identical residuals and the same checks apply to the final model.
+
+```{r diagnostics-q1, echo=FALSE, fig.width=12, fig.height=3.4, out.width="100%", fig.align="center", fig.pos="H", fig.cap="Diagnostic plots for Model 3: residuals against fitted values (mean), scale-location plot (variance), normal Q-Q plot (normality), and residuals against year by country (independence). Colors identify countries as in \\autoref{fig:temperature-trend}."}
+# Diagnostic plots for Model 3
+titles <- as.list(c("Mean", "Normality", "Variance"))
+
+old_par <- par(mfrow = c(1, 4), mar = c(4, 4, 2, 1))
+for (w in c(1, 3, 2)) plot(model3_q1, which = w, caption = titles, sub.caption = "")
+
+# Residuals against year by country
+plot(train_q1$Year, residuals(model3_q1), type = "n", xlab = "Year",
+     ylab = "Residuals", main = "Independence", font.main = 1)
+for (k in names(country_cols)) {
+  rows <- train_q1$Area == k
+  lines(train_q1$Year[rows], residuals(model3_q1)[rows],
+        col = country_cols[k], lwd = 1.2)
+}
+abline(h = 0, lty = 2, col = "gray50")
+par(old_par)
+```
+
+The residuals showed no pattern against the fitted values. Their spread rose slightly with the fitted values. The Q-Q plot had a heavier lower tail from observations 100 and 114. Residuals within each country stayed around zero over time, with Germany varying most. We judged these departures mild and kept the original scale. Leverage, outlier, and Cook's distance flags are in \autoref{tab:appendix-influence-q1}.
+
+### Conclusion for Question 1
+
+We found no evidence that any stage of the agri-food supply chain was associated with average temperature change in these seven countries once country differences and the common warming trend were taken into account. This held for the four stages jointly and individually, with squared terms, with separate year indicators, and without influential cases, and both AIC and BIC selected the country and year model. Ranked by partial $R^2$, post-production and land use were the most strongly associated stages. However, each explained less than 1% of the remaining variation, and the differences between stages were negligible. Country and the year trend together accounted for about 42% of the variation in temperature change (Model 0, $R^2$ = 0.416), and Model 0 estimated the common trend at about `r 10 * year_q1[1]`$^\circ$C per decade (95% CI `r 10 * year_q1[2]` to `r 10 * year_q1[3]`).
+
+These results describe associations, not causal effects. One possible explanation for the null result is that CO2 mixes globally, so a country's temperature may reflect worldwide emissions, which the common year trend partly captures, more than its own agri-food emissions. The analysis was also limited to seven countries and to stage totals. The strong collinearity among the stages limited the precision of their individual estimates, and interactions between stages were not tested.
+
+
+
+
+
+
+
+
+
+
+
+
+
+## Question 2
+
+Now we must look at the global trend of the total emission and how the total emission behaves in these countries as time goes on.
+
+```{r total-emission-global, fig.width=12, fig.height=3.5, out.width="100%", fig.align="center", fig.pos="H", echo=FALSE, fig.cap="Total agri-food emissions across all areas (left) and in the seven selected countries (right), 1990--2020."}
+# Calculate total emissions across all listed areas
+global_trend <- agri %>%
+  group_by(Year) %>%
+  summarise(
+    Total_Emissions = sum(total_emission, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# Calculate emissions for the seven selected countries
+country_trend <- agri %>%
+  filter(Area %in% c(
+    "United States of America",
+    "China",
+    "India",
+    "Brazil",
+    "Indonesia",
+    "Australia",
+    "Germany"
+  ))
+
+# Global emissions plot
+p1 <- ggplot(global_trend,
+             aes(x = Year, y = Total_Emissions)) +
+  geom_line(color = "black", linewidth = 1) +
+  labs(
+    title = "Emissions Across All Areas",
+    x = "Year",
+    y = "Total Emissions (kt CO2 equivalent)"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 11, face = "bold"),
+    axis.title = element_text(size = 9),
+    axis.text = element_text(size = 8)
+  )
+
+# Country emissions plot
+p2 <- ggplot(country_trend,
+             aes(x = Year,
+                 y = total_emission,
+                 color = Area)) +
+  geom_line(linewidth = 0.9) +
+  scale_color_manual(values = c(
+    "Australia" = "orange",
+    "Brazil" = "gold",
+    "China" = "red",
+    "Germany" = "darkgreen",
+    "India" = "purple",
+    "Indonesia" = "brown",
+    "United States of America" = "blue"
+  )) +
+  labs(
+    title = "Emissions Across Seven Countries",
+    x = "Year",
+    y = "Total Emissions (kt CO2 equivalent)",
+    color = "Country"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 11, face = "bold"),
+    axis.title = element_text(size = 9),
+    axis.text = element_text(size = 8),
+    legend.position = "bottom",
+    legend.text = element_text(size = 8),
+    legend.title = element_text(size = 9)
+  ) +
+  guides(color = guide_legend(nrow = 2, byrow = TRUE))
+
+# Display plots side by side
+library(patchwork)
+
+p1 + p2 +
+  plot_layout(widths = c(1, 1))
+```
+
+\autoref{fig:total-emission-global} compares the trend in total agri-food emissions across all areas with the trends in the seven selected countries. Total emissions across all areas generally increased over the study period, but the country trends differed: China rose sharply, Brazil declined after about 2011, and Germany and Australia stayed comparatively low and stable.
+
+We used total agri-food emissions (total_emission) as the response and urban and rural population as the main demographic predictors. We also calculated total population and the urbanization rate (the urban share of the population) to separate population size from urbanization.
+
+```{r PreparedataQuestion2, echo=FALSE}
+# Prepare data for Question 2
+q2_data <- selected_data %>%
+  mutate(
+    Total_Population = Urban.population + Rural.population,
+    Urbanization_Rate = Urban.population / Total_Population
+  ) %>%
+  select(
+    Area,
+    Year,
+    total_emission,
+    Urban.population,
+    Rural.population,
+    Total_Population,
+    Urbanization_Rate,
+    Forestland,
+    Net.Forest.conversion,
+    Savanna.fires,
+    Forest.fires,
+    Fires.in.organic.soils,
+    Fires.in.humid.tropical.forests,
+    Rice.Cultivation
+  )
+
+# Training data: 1990–2015
+train_q2 <- q2_data %>%
+  filter(Year <= 2015)
+
+# Testing data: 2016–2020
+test_q2 <- q2_data %>%
+  filter(Year >= 2016)
+```
+
+### EDA for Question 2
+
+```{r edaq2, echo=FALSE}
+# Descriptive statistics
+cor_data <- q2_data %>%
+  select(total_emission,
+         Total_Population,
+         Urbanization_Rate)
+
+summary_q2 <- summary(cor_data)
+
+# Correlation matrix
+cor_matrix <- cor(cor_data, use = "complete.obs")
+```
+
+Total population was moderately and positively correlated with total emissions (r = 0.580), urbanization was weakly and negatively correlated with total emissions (r = -0.239), and the two predictors were strongly correlated with each other (r = -0.739; \autoref{tab:appendix-summary-q2} and \autoref{tab:appendix-cor-q2}). Because these correlations pool countries and years, we accounted for both in the regression models.
+
+### Candidate Models for Question 2
+
+We began with a model containing urban and rural population (Model 1), then added country indicators (Model 2) and a linear year trend (Model 3), and compared these nested models with partial F-tests. We then tested whether an urban-by-rural interaction (Model 4) or a quadratic urban population term (Model 5) improved Model 3, after centering the population variables to make the coefficients easier to interpret.
+
+```{r modelq2, echo=FALSE}
+train_model <- train_q2 %>%
+  mutate(
+    Urban_Pop_Millions = Urban.population / 1000000,
+    Rural_Pop_Millions = Rural.population / 1000000,
+    Year_Centered = Year - 1990
+  )
+
+# Model 1: Demographic predictors
+model1 <- lm(
+  total_emission ~ Urban_Pop_Millions +
+    Rural_Pop_Millions,
+  data = train_model
+)
+
+# Model 2: Add country effects
+model2 <- lm(
+  total_emission ~ Urban_Pop_Millions +
+    Rural_Pop_Millions +
+    factor(Area),
+  data = train_model
+)
+
+# Model 3: Add year trend
+model3 <- lm(
+  total_emission ~ Urban_Pop_Millions +
+    Rural_Pop_Millions +
+    factor(Area) +
+    Year_Centered,
+  data = train_model
+)
+
+# Store the nested model comparison
+anova_results <- anova(model1, model2, model3)
+
+# Create a compact table
+anova_table <- data.frame(
+  Comparison = c("M1 vs. M2", "M2 vs. M3"),
+  Added_Variables = c("Country", "Year"),
+  DF = anova_results$Df[2:3],
+  Sum_of_Squares = anova_results$`Sum of Sq`[2:3],
+  F_Statistic = anova_results$F[2:3],
+  P_Value = anova_results$`Pr(>F)`[2:3]
+)
+
+# Collect model fit statistics
+model_fit <- data.frame(
+  Model = c("Model 1", "Model 2", "Model 3"),
+  Predictors = c(
+    "Population",
+    "Population + Country",
+    "Population + Country + Year"
+  ),
+  R_Squared = c(
+    summary(model1)$r.squared,
+    summary(model2)$r.squared,
+    summary(model3)$r.squared
+  ),
+  Adjusted_R_Squared = c(
+    summary(model1)$adj.r.squared,
+    summary(model2)$adj.r.squared,
+    summary(model3)$adj.r.squared
+  ),
+  Residual_SE = c(
+    summary(model1)$sigma,
+    summary(model2)$sigma,
+    summary(model3)$sigma
+  )
+)
+```
+
+```{r interactionq2, echo=FALSE}
+# Center population variables
+train_model <- train_model %>%
+  mutate(
+    Urban_Centered = Urban_Pop_Millions -
+      mean(Urban_Pop_Millions),
+
+    Rural_Centered = Rural_Pop_Millions -
+      mean(Rural_Pop_Millions)
+  )
+
+# Main-effects model using centered variables
+model3c <- lm(
+  total_emission ~ Urban_Centered +
+    Rural_Centered + factor(Area) +
+    Year_Centered,
+  data = train_model
+)
+
+# Model 4: Add interaction
+model4 <- lm(
+  total_emission ~ Urban_Centered *
+    Rural_Centered +
+    factor(Area) + Year_Centered,
+  data = train_model
+)
+
+# Model 5: Add quadratic urban population term
+model5 <- lm(
+  total_emission ~ Urban_Centered +
+    I(Urban_Centered^2) +
+    Rural_Centered +
+    factor(Area) + Year_Centered,
+  data = train_model
+)
+
+# Compare each extension with the main-effects model
+interaction_result <- anova(model3c, model4)
+quadratic_result <- anova(model3c, model5)
+
+# Combine nested and extension tests
+extension_table <- data.frame(
+  Comparison = c("M3 vs. M4", "M3 vs. M5"),
+  Added_Variables = c("Urban x Rural interaction",
+                      "Quadratic urban population"),
+  DF = c(interaction_result$Df[2], quadratic_result$Df[2]),
+  Sum_of_Squares = c(interaction_result$`Sum of Sq`[2],
+                     quadratic_result$`Sum of Sq`[2]),
+  F_Statistic = c(interaction_result$F[2], quadratic_result$F[2]),
+  P_Value = c(interaction_result$`Pr(>F)`[2],
+              quadratic_result$`Pr(>F)`[2])
+)
+
+knitr::kable(
+  rbind(anova_table, extension_table),
+  digits = 3, row.names = FALSE,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  col.names = c(
+    "Model Comparison",
+    "Variables Added",
+    "DF",
+    "Sum of Squares",
+    "F-statistic",
+    "P-value"
+  ),
+  caption = "Nested model comparisons and extension tests for Question 2"
+)
+```
+
+Adding country indicators significantly reduced the residual sum of squares (F = 90.82, p < 0.001), and adding a linear year trend gave a further improvement (F = 11.91, p = 0.0007). The adjusted $R^2$ rose from 0.647 in Model 1 to 0.908 in Model 2 and 0.913 in Model 3, and the residual standard error fell from about 352,700 to 174,800 kt CO2 equivalent (\autoref{tab:appendix-fit-q2}). Neither the interaction (F = 1.81, p = 0.181) nor the quadratic term (F = 1.92, p = 0.168) improved Model 3, so we kept the main-effects model for regression diagnostics.
+
+### Regression Diagnostics
+
+The diagnostic plots for the original-scale model (\autoref{fig:appendix-diagnostics-q2}) indicated departures from normality and nonconstant residual variance. In particular, the Q-Q plot showed substantial deviations in the tails, while the Scale-Location plot suggested increasing residual variability. To address these issues, we fitted a second model using the natural logarithm of total emissions as the response.
+
+The log-transformed model showed improved residual behavior (\autoref{fig:diagnostics-q2}), particularly in the distribution and consistency of residual variance. Although some deviations from normality and a few unusual observations remained, the overall diagnostics were more satisfactory. Therefore, we retain the log-transformed model for the remaining analysis. All observations were kept in the dataset.
+
+```{r diagnostics-q2, fig.width=12, fig.height=3.4, out.width="100%", fig.align="center", fig.pos="H", fig.cap="Diagnostic plots for the log-transformed model: residuals against fitted values, normal Q-Q plot, scale-location plot, and residuals against leverage."}
+# Log-transformed model
+model_log <- lm(
+  log(total_emission) ~ Urban_Centered +
+    Rural_Centered + factor(Area) +
+    Year_Centered,
+  data = train_model
+)
+
+par(mfrow = c(1, 4))
+plot(model_log)
+par(mfrow = c(1, 1))
+```
+
+We assessed multicollinearity among the predictors using variance inflation factors (VIF). The results indicated a strong correlation between urban and rural population (r = 0.794), with adjusted GVIF values of 4.46 for urban population and 9.50 for rural population (\autoref{tab:appendix-aic-vif-q2}). This suggests that the two population variables contain overlapping information, which may make their individual coefficient estimates less stable.
+
+As an alternative, we replaced urban and rural population with total population and urbanization rate, which measure population size and the urban share separately.
+
+```{r alternative-q2}
+# Create demographic variables
+train_model <- train_model %>%
+  mutate(
+    Total_Pop_Millions =
+      Urban_Pop_Millions + Rural_Pop_Millions,
+
+    Urbanization_Rate =
+      Urban_Pop_Millions / Total_Pop_Millions
+  )
+
+# Fit alternative log-transformed model
+model_log_alt <- lm(
+  log(total_emission) ~ Total_Pop_Millions +
+    Urbanization_Rate + factor(Area) +
+    Year_Centered,
+  data = train_model
+)
+```
+
+This specification did not improve the model: its AIC was higher (-47.83 vs. -63.90), and its demographic predictors also had elevated adjusted VIFs (\autoref{tab:appendix-aic-vif-q2}). We therefore kept urban and rural population and interpret their individual coefficients with caution.
+
+### Final Model
+
+```{r coefficients-q2}
+# Extract coefficient estimates and confidence intervals
+coef_table <- as.data.frame(summary(model_log)$coefficients)
+ci_table <- as.data.frame(confint(model_log))
+
+final_coef_table <- data.frame(
+  Term = rownames(coef_table),
+  Estimate = coef_table$Estimate,
+  Std_Error = coef_table$`Std. Error`,
+  CI_Lower = ci_table$`2.5 %`,
+  CI_Upper = ci_table$`97.5 %`,
+  P_Value = coef_table$`Pr(>|t|)`
+)
+
+main_terms <- c("Urban_Centered", "Rural_Centered", "Year_Centered")
+main_coef_table <- final_coef_table[final_coef_table$Term %in% main_terms, ]
+main_coef_table$Term <- c("Urban population (millions, centered)",
+                          "Rural population (millions, centered)",
+                          "Year (centered at 1990)")
+
+knitr::kable(
+  main_coef_table,
+  digits = 4, row.names = FALSE,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  col.names = c(
+    "Predictor",
+    "Estimate",
+    "Std. Error",
+    "95% CI Lower",
+    "95% CI Upper",
+    "P-value"
+  ),
+  caption = paste0("Population and year coefficients in the final ",
+                   "log-transformed regression model")
+)
+```
+
+The final log-transformed model explained about 94% of the variation in log total emissions in the training data (adjusted $R^2$ = 0.9406). Both urban and rural population had positive and statistically significant associations with total emissions (\autoref{tab:coefficients-q2}). Holding the other predictors constant, an increase of one million people in urban population was associated with an approximate 0.46% increase in total emissions, and a one-million-person increase in rural population with an approximate 0.25% increase. The year coefficient was negative and statistically significant, suggesting that total emissions decreased by approximately 0.88% per year after accounting for the other predictors. The intercept and country coefficients, relative to Australia, are in \autoref{tab:appendix-coefficients-q2}.
+
+These results describe associations rather than causal effects, and the multicollinearity between urban and rural population means their individual coefficient estimates should be interpreted with some caution.
+
+### Evaluation of Final Model
+
+```{r evaluation-q2}
+# Prepare test data
+test_model <- test_q2 %>%
+  mutate(
+    Urban_Pop_Millions = Urban.population / 1000000,
+    Rural_Pop_Millions = Rural.population / 1000000,
+    Year_Centered = Year - 1990,
+
+    # Use the same centering values as the training data
+    Urban_Centered = Urban_Pop_Millions -
+      mean(train_model$Urban_Pop_Millions),
+    Rural_Centered = Rural_Pop_Millions -
+      mean(train_model$Rural_Pop_Millions)
+  )
+
+# Predict log emissions
+predicted_log <- predict(model_log, newdata = test_model)
+
+# Convert predictions back to original emission scale
+test_model$Predicted_Emission <- exp(predicted_log)
+
+# Actual emissions
+test_model$Actual_Emission <- test_model$total_emission
+
+# Calculate test-set performance metrics
+RMSE <- sqrt(mean(
+  (test_model$Actual_Emission -
+     test_model$Predicted_Emission)^2
+))
+
+MAE <- mean(abs(
+  test_model$Actual_Emission -
+    test_model$Predicted_Emission
+))
+
+R_squared <- 1 -
+  sum((test_model$Actual_Emission -
+         test_model$Predicted_Emission)^2) /
+  sum((test_model$Actual_Emission -
+         mean(test_model$Actual_Emission))^2)
+```
+
+```{r prediction-plot-q2, fig.width=7, fig.height=4.5, out.width="55%", fig.align="center", fig.pos="H", fig.cap="Actual versus predicted total emissions for the 2016--2020 testing data. The dashed line marks equal actual and predicted values."}
+# Actual vs. predicted plot
+ggplot(test_model,
+       aes(x = Actual_Emission,
+           y = Predicted_Emission,
+           color = Area)) +
+  geom_point(size = 2.5) +
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed"
+  ) +
+  labs(
+    x = "Actual Emissions (kt CO2 equivalent)",
+    y = "Predicted Emissions (kt CO2 equivalent)",
+    color = "Country"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+We applied the final model to the 35 held-out observations from 2016–2020 and transformed the predictions back to the original emissions scale. The test RMSE was 326,440.97 kt CO2 equivalent, the MAE was 250,630.60 kt CO2 equivalent, and the test-set $R^2$ was 0.8557.
+
+The observed-versus-predicted plot (\autoref{fig:prediction-plot-q2}) shows that predictive accuracy varies across countries. In particular, the model underpredicts emissions for China and the United States while generally overpredicting emissions for India. Despite these country-specific differences, the model captures much of the overall variation in emissions across the test observations.
+
+\newpage
+
+# Appendix
+
+## Supplementary Material for Question 1
+
+The tables and figures below support decisions in the Question 1 analysis. They are referenced in the main text.
+
+```{r appendix-range-q1, echo=FALSE}
+# Range of the individual emission sources
+stage_short <- c(Pre_Production = "Pre-prod.", Farm_Practices = "Farm",
+                 Land_Use = "Land use", Post_Production = "Post-prod.")
+knitr::kable(
+  data.frame(Predictor = q1_vars, Stage = stage_short[stage_of],
+             Min = sapply(train_q1[q1_vars], min),
+             Median = sapply(train_q1[q1_vars], median),
+             Max = sapply(train_q1[q1_vars], max),
+             Zeros = colSums(train_q1[q1_vars] == 0),
+             Cor_Temp = sapply(train_q1[q1_vars], cor,
+                               y = train_q1$Average.Temperature..C),
+             Cor_IPPU = ippu_cor_q1),
+  digits = c(0, 0, 0, 0, 0, 0, 2, 2), row.names = FALSE,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  format.args = list(big.mark = ","),
+  col.names = c("Predictor", "Stage", "Min", "Median", "Max", "Zeros",
+                "Cor. temp.", "Cor. IPPU"),
+  caption = paste0("Range of the emission sources (kt CO2 equivalent) and their ",
+                   "correlation with average temperature change and with IPPU ",
+                   "in the training data")
+)
+```
+
+```{r appendix-stages-q1, echo=FALSE}
+# Range of the stage totals
+knitr::kable(
+  data.frame(Stage = c("Pre-production", "Farm practices", "Land use",
+                       "Post-production"),
+             Min = sapply(train_q1[names(stages)], min),
+             Median = sapply(train_q1[names(stages)], median),
+             Max = sapply(train_q1[names(stages)], max),
+             Zeros = colSums(train_q1[names(stages)] == 0),
+             Cor_Temp = cor_q1["Temperature", 3:6]),
+  digits = c(0, 0, 0, 0, 0, 2), row.names = FALSE,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  format.args = list(big.mark = ","),
+  col.names = c("Stage", "Min", "Median", "Max", "Zeros", "Cor."),
+  caption = paste0("Range of the stage totals (kt CO2 equivalent) and their ",
+                   "correlation (Cor.) with average temperature change in the ",
+                   "training data")
+)
+```
+
+```{r appendix-histograms-q1, echo=FALSE, fig.width=12, fig.height=5.5, out.width="100%", fig.align="center", fig.pos="H", fig.cap="Distributions of average temperature change, the stage totals (kt CO2 equivalent), land use (Mt CO2 equivalent), and the log stage totals in the training data."}
+# Histograms before and after the log transformation
+hist_vars <- c("Average.Temperature..C", log_stages, "Land_Use_Mt",
+               paste0("log_", log_stages))
+hist_labels <- c("Temperature", "Pre-prod.", "Farm", "Post-prod.",
+                 "Land use (Mt)", "log Pre-prod.", "log Farm", "log Post-prod.")
+old_par <- par(mfrow = c(2, 4), mar = c(4, 4, 2, 1))
+for (k in seq_along(hist_vars)) {
+  hist(train_q1[[hist_vars[k]]], main = hist_labels[k], xlab = hist_labels[k],
+       col = "lightsteelblue", border = "white")
+}
+par(old_par)
+```
+
+```{r appendix-log-correlations-q1, echo=FALSE}
+# Correlation matrix on the log scale
+knitr::kable(cor_log_q1, digits = 2,
+             format = "latex", booktabs = TRUE, linesep = "", position = "H",
+             caption = paste0("Correlation matrix of average temperature change, ",
+                              "year, the log stage totals, and land use in the ",
+                              "training data"))
+```
+
+```{r appendix-pairs-q1, echo=FALSE, fig.width=8, fig.height=8, out.width="75%", fig.align="center", fig.pos="H", fig.cap="Scatterplot matrix of average temperature change, year, and the stage totals in the training data. Colors identify countries as in \\autoref{fig:temperature-trend}."}
+# Scatterplot matrix
+pairs(train_q1[eda_vars], labels = eda_labels, pch = 19, cex = 0.4,
+      cex.labels = 1, col = country_cols[train_q1$Area])
+```
+
+```{r appendix-vif-q1, echo=FALSE}
+# Generalized variance inflation factors for Model 3
+gvif_q1 <- car::vif(model3_q1)
+rownames(gvif_q1) <- c(stage_names, "Country", "Year")
+
+knitr::kable(
+  gvif_q1, digits = 2,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  col.names = c("GVIF", "DF", "Adjusted GVIF"),
+  caption = "Generalized variance inflation factors for Model 3"
+)
+```
+
+```{r appendix-stepwise-q1, echo=FALSE}
+# Models selected by stepwise search
+cand_q1 <- list(model0_q1, model3_q1, step_aic_q1, step_bic_q1)
+knitr::kable(
+  data.frame(Model = c("Model 0", "Model 3", "AIC search", "BIC search"),
+             Stages = sapply(cand_q1, function(f)
+               sum(stage_terms %in% attr(terms(f), "term.labels"))),
+             p = sapply(cand_q1, function(f) length(coef(f))),
+             AIC = sapply(cand_q1, AIC), BIC = sapply(cand_q1, BIC)),
+  digits = 2, row.names = FALSE,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  col.names = c("Model", "Stages included", "p", "AIC", "BIC"),
+  caption = paste0("Models selected by stepwise search from Model 3; ",
+                   "all include country and year")
+)
+```
+
+```{r appendix-coefficients-q1, echo=FALSE}
+# Stage and year coefficients in Model 3
+coef_terms <- c(stage_terms, "Year_Centered")
+coef_q1 <- summary(model3_q1)$coefficients[coef_terms, ]
+ci_q1 <- confint(model3_q1)[coef_terms, ]
+knitr::kable(
+  data.frame(Term = c(stage_names, "Year (centered at 1990)"),
+             Estimate = coef_q1[, "Estimate"], Std_Error = coef_q1[, "Std. Error"],
+             CI_Lower = ci_q1[, "2.5 %"], CI_Upper = ci_q1[, "97.5 %"],
+             P_Value = coef_q1[, "Pr(>|t|)"]),
+  digits = 4, row.names = FALSE,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  col.names = c("Predictor", "Estimate", "Std. Error", "95% CI Lower",
+                "95% CI Upper", "P-value"),
+  caption = "Stage and year coefficients in Model 3"
+)
+```
+
+```{r appendix-av-plots-q1, echo=FALSE, fig.width=12, fig.height=3.4, out.width="100%", fig.align="center", fig.pos="H", fig.cap="Added-variable plots for the four stage totals in Model 3. Both axes show residuals after adjusting for the other three stages, country, and year. Each line's slope equals the stage's coefficient in Model 3."}
+# Added-variable plots for the stages in Model 3
+old_par <- par(mfrow = c(1, 4), mar = c(4, 4, 2, 1))
+for (j in seq_along(stage_terms)) {
+  others <- setdiff(attr(terms(model3_q1), "term.labels"), stage_terms[j])
+  u <- residuals(lm(reformulate(others, "Average.Temperature..C"), data = train_q1))
+  v <- residuals(lm(reformulate(others, stage_terms[j]), data = train_q1))
+  plot(v, u, xlab = paste("Residual", stage_names[j]),
+       ylab = "Residual temperature change", main = stage_names[j], font.main = 1)
+  abline(lm(u ~ v), col = "red", lwd = 2)
+  abline(h = 0, v = 0, lty = 3, col = "gray60")
+}
+par(old_par)
+```
+
+```{r appendix-influence-q1, echo=FALSE}
+# Leverage, outliers, and influence for Model 3
+cut_t_q1 <- qt(1 - 0.10 / (2 * n_q1), n_q1 - p_q1 - 1)
+knitr::kable(
+  data.frame(Measure = c("Leverage", "Studentized residual (Bonferroni)",
+                         "Cook's distance"),
+             Cutoff = c(2 * p_q1 / n_q1, cut_t_q1, 4 / (n_q1 - p_q1)),
+             Flagged = c(sum(hatvalues(model3_q1) > 2 * p_q1 / n_q1),
+                         sum(abs(rstudent(model3_q1)) > cut_t_q1),
+                         sum(flag_D_q1))),
+  digits = 3, row.names = FALSE,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  col.names = c("Measure", "Cutoff", "Cases flagged"),
+  caption = paste0("Cases flagged by leverage, studentized residual, and ",
+                   "Cook's distance for Model 3")
+)
+```
+
+## Supplementary Material for Question 2
+
+```{r appendix-summary-q2, echo=FALSE}
+# Descriptive statistics
+knitr::kable(
+  summary_q2,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  caption = "Descriptive statistics for Question 2"
+)
+```
+
+```{r appendix-cor-q2, echo=FALSE}
+# Correlation matrix
+knitr::kable(
+  round(cor_matrix, 3),
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  caption = "Correlation matrix of demographic variables"
+)
+```
+
+```{r appendix-fit-q2, echo=FALSE}
+# Model fit statistics
+knitr::kable(
+  model_fit,
+  digits = 3,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  col.names = c(
+    "Model",
+    "Predictors",
+    "R-squared",
+    "Adjusted R-squared",
+    "Residual SE"
+  ),
+  caption = "Model fit comparison for Question 2"
+)
+```
+
+```{r appendix-diagnostics-q2, echo=FALSE, fig.width=12, fig.height=3.4, out.width="100%", fig.align="center", fig.pos="H", fig.cap="Diagnostic plots for the original-scale main-effects model: residuals against fitted values, normal Q-Q plot, scale-location plot, and residuals against leverage."}
+# Original-scale diagnostics
+par(mfrow = c(1, 4))
+plot(model3c)
+par(mfrow = c(1, 1))
+```
+
+```{r appendix-coefficients-q2, echo=FALSE}
+# Intercept and country coefficients in the final model
+knitr::kable(
+  final_coef_table[!(final_coef_table$Term %in% main_terms), ],
+  digits = 4, row.names = FALSE,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  col.names = c(
+    "Predictor",
+    "Estimate",
+    "Std. Error",
+    "95% CI Lower",
+    "95% CI Upper",
+    "P-value"
+  ),
+  caption = "Intercept and country coefficients in the final log-transformed regression model"
+)
+```
+
+```{r appendix-aic-vif-q2, echo=FALSE}
+# AIC and adjusted GVIF for the two demographic specifications
+vif_log <- car::vif(model_log)
+vif_alt <- car::vif(model_log_alt)
+knitr::kable(
+  data.frame(
+    Specification = c("Urban and rural population",
+                      "Total population and urbanization rate"),
+    AIC = c(AIC(model_log), AIC(model_log_alt)),
+    GVIF_1 = c(vif_log["Urban_Centered", 3], vif_alt["Total_Pop_Millions", 3]),
+    GVIF_2 = c(vif_log["Rural_Centered", 3], vif_alt["Urbanization_Rate", 3])
+  ),
+  digits = 2, row.names = FALSE,
+  format = "latex", booktabs = TRUE, linesep = "", position = "H",
+  col.names = c("Specification", "AIC", "Adj. GVIF (urban or total)",
+                "Adj. GVIF (rural or rate)"),
+  caption = "AIC and adjusted GVIF of the population terms in the two log-transformed specifications"
+)
+```
+
+## R Code
+
+\footnotesize
+
+```{r all-code, ref.label=knitr::all_labels(), echo=TRUE, eval=FALSE}
+```
+
+\normalsize
