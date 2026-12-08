@@ -40,6 +40,7 @@ header-includes:
 - \usepackage[margin=0.8in]{geometry}
 - \renewcommand{\arraystretch}{0.9}
 geometry: margin=0.8in
+font-size: 12pt
 editor_options:
   markdown:
     wrap: 72
