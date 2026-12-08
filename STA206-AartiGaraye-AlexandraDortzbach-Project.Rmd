@@ -50,10 +50,10 @@ knitr::opts_chunk$set(echo = FALSE)
 ```
 
 # Abstract
-Agri-food systems are a major source of greenhouse gas emissions. Using data from 1990–2020, we examined (1) whether agri-food supply-chain emissions were associated with surface temperature change and (2) how demographic characteristics related to total agri-food emissions. For Question 1, we analyzed seven countries and grouped 22 emission sources into four supply-chain stages. After accounting for country and year, none of the stages was associated with temperature change. Instead, temperature differences were explained mainly by country effects and a common warming trend. For Question 2, a log-linear regression using urban and rural population, country indicators, and year explained about 94% of the variation in training data and 86% in testing data. Both urban and rural populations were positively associated with total emissions.
+Agri-food systems are a major source of greenhouse gas emissions. Using the Agri-food CO2 Emission Dataset for seven countries from 1990 to 2020, we applied linear regression to examine (1) whether agri-food supply-chain emissions were associated with surface temperature change and (2) how demographic characteristics related to total agri-food emissions. For Question 1, we grouped 22 emission sources into four supply-chain stages. After accounting for country and year, we found no evidence that any stage was associated with temperature change. Instead, country and year alone described temperature change better than any stage. Temperatures rose by about 0.25$^\circ$C per decade, at a rate shared by all seven countries. For Question 2, a log-linear regression with urban and rural population, country indicators, and year explained about 94% of the variation in the training data and 86% in the testing data. Both urban and rural population were positively associated with total emissions.
 
 # Introduction
-Agri-food systems contribute substantially to greenhouse gas emissions through agricultural production, land use, processing, transportation, and consumption. Using the Agri-food CO2 Emission Dataset (1990–2020), we address two questions: (1) whether agri-food emission sources are associated with surface temperature change and (2) how demographic characteristics relate to total agri-food emissions. The dataset contains annual observations on emissions, population, land use, and temperature across 236 countries and regions. Emissions are measured in kilotons of CO2 equivalent and temperature in degrees Celsius.
+Agri-food systems contribute substantially to greenhouse gas emissions through agricultural production, land use, processing, transportation, and consumption. Understanding which parts of this system are tied to warming, and how emissions change with population, can help target mitigation efforts. Using the Agri-food CO2 Emission Dataset (1990–2020), we address two questions: (1) whether agri-food emission sources are associated with surface temperature change and (2) how demographic characteristics relate to total agri-food emissions. The dataset, compiled by Alessandro Lo Bello on Kaggle from Food and Agriculture Organization (FAO) and Intergovernmental Panel on Climate Change (IPCC) data, contains annual observations on emissions, population, land use, and temperature across 236 countries and regions. Emissions are measured in kilotons of CO2 equivalent and temperature in degrees Celsius.
 
 # Methods and Results
 
@@ -86,7 +86,7 @@ test_data <- agri %>%
 
 ### Country Selection
 
-Of the 194 countries with complete records from 1990–2020, we selected seven countries (United States, China, India, Brazil, Indonesia, Australia, and Germany) to provide variation in population, urbanization, agricultural production, and land-use characteristics. This subset is intended for comparison rather than statistical representation of all countries. For example: US, China, and India have large population, Indonesia have important forest and land uses etc. 
+Of the 194 countries with complete records from 1990–2020, we selected seven countries (United States, China, India, Brazil, Indonesia, Australia, and Germany) to provide variation in population, urbanization, agricultural production, and land-use characteristics. This subset is intended for comparison rather than statistical representation of all countries. For example: US, China, and India have large population, Indonesia has important forest and land uses etc. 
 
 ```{r dataselection, echo=FALSE}
 # Select seven countries for comparison
@@ -292,7 +292,7 @@ knitr::kable(
   format = "latex", booktabs = TRUE, linesep = "", position = "!htbp",
   col.names = c("Test", "DF", "F-statistic", "P-value", "Partial R-squared"),
   caption = paste0("Partial F-tests for Question 1. The last four rows add ",
-                   "each stage alone to Model 0", booktabs = TRUE)
+                   "each stage alone to Model 0")
 )
 ```
 
@@ -357,7 +357,7 @@ year_q1 <- round(c(coef(model0_q1)["Year_Centered"],
                    confint(model0_q1)["Year_Centered", ]), 3)
 ```
 
-In Model 0, average temperature change rose by an estimated `r year_q1[1]`$^\circ$C per year (95% CI `r year_q1[2]` to `r year_q1[3]`), holding country fixed. In Model 3, all four stage coefficients had 95% confidence intervals containing zero, and their added-variable plots were nearly flat (\autoref{tab:appendix-coefficients-q1}, \autoref{fig:appendix-av-plots-q1}). \autoref{fig:diagnostics-q1} checks the errors of Model 3, on which the partial F-tests rely. Removing the four stages reduced the residual sum of squares by only 0.208, so Model 0 has nearly identical residuals and the same checks apply to the final model.
+In Model 0, average temperature change rose by an estimated `r year_q1[1]`$^\circ$C per year (95% CI `r year_q1[2]` to `r year_q1[3]`), holding country fixed. In Model 3, all four stage coefficients had 95% confidence intervals containing zero, and their added-variable plots were nearly flat (\autoref{tab:appendix-coefficients-q1}, \autoref{fig:appendix-av-plots-q1}). \autoref{fig:diagnostics-q1} checks the errors of Model 3, on which the partial F-tests rely. Adding the four stages reduced the residual sum of squares by only 0.208, so Model 0 has nearly identical residuals and the same checks apply to the final model.
 
 ```{r diagnostics-q1, echo=FALSE, fig.width=12, fig.height=3.4, out.width="100%", fig.align="center", fig.pos="!htbp", fig.cap="Diagnostic plots for Model 3: residuals against fitted values (mean), scale-location plot (variance), normal Q-Q plot (normality), and residuals against year by country (independence). Colors identify countries as in \\autoref{fig:temperature-trend}."}
 # Diagnostic plots for Model 3
@@ -821,7 +821,7 @@ On the 35 testing observations (2016–2020), the model achieved an RMSE of 326,
 
 # Conclusions and Discussion
 
-We investigated which agri-food supply-chain stages were associated with surface temperature change by grouping 22 emission sources into four stages: pre-production, farm practices, land use, and post-production. After accounting for country and year, none of the stages showed a significant association with temperature change, either jointly (F = 0.415, p = 0.797) or individually. This result remained consistent across model extensions and influence checks.Our final model (Model 0), containing only country indicators and a linear year trend, estimated a common warming rate of approximately r 10 * year_q1[1]$^\circ$C per decade (95% CI: r 10 * year_q1[2] to r 10 * year_q1[3]). It explained about 42% of the variation in temperature change, while its prediction intervals covered 88.6% of the test observations, indicating some underestimation of uncertainty.
+We investigated which agri-food supply-chain stages were associated with surface temperature change by grouping 22 emission sources into four stages: pre-production, farm practices, land use, and post-production. After accounting for country and year, none of the stages showed a significant association with temperature change, either jointly (F = 0.415, p = 0.797) or individually. This result remained consistent across model extensions and influence checks. Our final model (Model 0), containing only country indicators and a linear year trend, estimated a common warming rate of approximately `r 10 * year_q1[1]`$^\circ$C per decade (95% CI: `r 10 * year_q1[2]` to `r 10 * year_q1[3]`). It explained about 42% of the variation in temperature change, while its prediction intervals covered 88.6% of the test observations, indicating some underestimation of uncertainty.
 
 We asked how a country's demographic composition related to its total agri-food emissions. Our final model regressed the log of total emissions on urban and rural population, country indicators, and a linear year trend. Larger urban and rural populations were both associated with higher emissions. One million more urban residents was associated with about 0.46% higher emissions (95% CI 0.39% to 0.53%), and one million more rural residents with about 0.25% higher emissions (95% CI 0.17% to 0.34%). After accounting for population, emissions fell by about 0.88% per year. Total population and urbanization rate did not describe emissions better than urban and rural population. The model explained about 94% of the variation in log emissions in the training data and about 86% of the variation in 2016--2020 emissions, but it underpredicted China and the United States and overpredicted India. Because urban and rural population were strongly correlated (r = 0.794), their separate effects are hard to tell apart.
 
@@ -863,7 +863,7 @@ R Core Team. _R: A Language and Environment for Statistical Computing_. Version 
 
 Venables, W. N., and B. D. Ripley. _Modern Applied Statistics with S_. 4th ed., Springer, 2002.
 
-*We used AI to make the figures prettier and to debug code. We also used AI to paraphrase some of the introduction and conclusion to shorten the length of the project. The data selection, questions, code, and approach to answer these questions were NOT done with AI.
+We used AI to make the figures prettier and to format the appendix; for assistance with debugging, as was discussed with Dr. Peng during office hours; and for copy editing and to paraphrase some of the introduction and conclusion to keep the project within the page limit. The model selection, data selection, research questions and overall approach to answering them, and conclusions drawn from our analysis were our own.
 
 *We collaborated by creating a [GitHub repo](https://github.com/aarti-garaye/AgriEmission.git) for this project which holds our commit histories and though process while creating this project. 
 
